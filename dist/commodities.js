@@ -3,15 +3,16 @@ import {refreshFeedback} from './refresh-feedback.js';
 import {COMMODITIES, COMMODITY_SNAPSHOT, fetchCommodity} from './commodity-source.js';
 import {MONTHLY_COMMODITIES} from './commodity-monthly.js';
 import {CHART_PERIODS, buildDotChartModel, renderDotChart, bindDotChartInspection, bindChartPeriodWheel} from './dot-chart.js';
+import {localizedDate, localizedNumber, translate} from './i18n.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const numbers = new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
-const dates = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-const months = new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
-const quoteDates=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'});
-const shortDates = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'});
-const shortMonths = new Intl.DateTimeFormat('ru-RU',{month:'short',year:'2-digit',timeZone:'UTC'});
-const compactNumbers = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1,notation:'compact'});
+const numbers = localizedNumber({minimumFractionDigits:2,maximumFractionDigits:2});
+const dates = localizedDate({day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const months = localizedDate({month:'long',year:'numeric',timeZone:'UTC'});
+const quoteDates=localizedDate({day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'});
+const shortDates = localizedDate({day:'numeric',month:'short',timeZone:'UTC'});
+const shortMonths = localizedDate({month:'short',year:'2-digit',timeZone:'UTC'});
+const compactNumbers = localizedNumber({maximumFractionDigits:1,notation:'compact'});
 const PALETTES={XAU:['#e2cb97','#ac8747'],XAG:['#d8e0e8','#8e9dab'],XPT:['#c6dadd','#738e97'],XPD:['#d9cfe5','#9283ab'],WB_COPPER:['#edbd9d','#b5785a'],WB_ALUMINUM:['#d8e3e0','#8a9f9b'],WB_NICKEL:['#d5e0b9','#8b9c6a'],WB_ZINC:['#cadaee','#7a95b3'],WB_BRENT:['#a9b7c4','#617886'],WB_GAS_US:['#bee1e8','#75a6b3']};
 const LABELS={XAU:'Золото',XAG:'Серебро',XPT:'Платина',XPD:'Палладий',WB_COPPER:'Медь',WB_ALUMINUM:'Алюминий',WB_NICKEL:'Никель',WB_ZINC:'Цинк',WB_BRENT:'Нефть Brent',WB_GAS_US:'Природный газ'};
 const CODES={XAU:'Au',XAG:'Ag',XPT:'Pt',XPD:'Pd',WB_COPPER:'Cu',WB_ALUMINUM:'Al',WB_NICKEL:'Ni',WB_ZINC:'Zn',WB_BRENT:'Br',WB_GAS_US:'NG'};
@@ -91,8 +92,9 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
     pendingRootRender=false;
     const focused=root.contains(document.activeElement)?document.activeElement.closest('[data-resource]')?.dataset.resource:null;
     const refreshFocused=root.contains(document.activeElement)&&document.activeElement.matches('[data-resource-refresh]');
-    const list=items.filter(item=>`${item.name} ${item.symbol} ${resourceIdentifier(item)} ${item.code} ${item.id==='WB_GAS_US'?'газ энергия':''} ${item.id==='WB_BRENT'?'нефть энергия':''}`.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru')));
-    root.innerHTML=`<div class="commodity-heading resource-heading"><div><p class="eyebrow">МЕТАЛЛЫ И ЭНЕРГИЯ</p><h2>Сырьё<span class="resource-count">${list.length}</span></h2></div><button class="refresh-control" data-resource-refresh aria-label="Обновить цены" aria-busy="${busy}" aria-disabled="${busy}">${refreshIcon}</button></div><div class="resource-list">${list.map(resourceCard).join('')}</div>${!list.length?'<div class="empty"><strong>Ничего не найдено</strong><span>Попробуйте «золото», «медь» или «нефть».</span></div>':''}`;
+    const list=items.filter(item=>`${item.name} ${translate(item.name)} ${item.symbol} ${resourceIdentifier(item)} ${item.code} ${item.id==='WB_GAS_US'?'газ энергия energy':''} ${item.id==='WB_BRENT'?'нефть энергия energy':''}`.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru')));
+    root.innerHTML=`<div class="commodity-heading resource-heading"><h2>Металлы и энергия<span class="resource-count">${list.length}</span></h2><button class="refresh-control" data-resource-refresh aria-label="Обновить цены" aria-busy="${busy}" aria-disabled="${busy}">${refreshIcon}</button></div>
+      <div class="resource-list">${list.map(resourceCard).join('')}</div>${!list.length?'<div class="empty"><strong>Ничего не найдено</strong><span>Попробуйте «золото», «медь» или «нефть».</span></div>':''}`;
     if(focused)[...root.querySelectorAll('[data-resource]')].find(button=>button.dataset.resource===focused)?.focus({preventScroll:true});
     else if(refreshFocused)root.querySelector('[data-resource-refresh]')?.focus({preventScroll:true});
   }
@@ -113,7 +115,7 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
         ${MARKETS.map(key=>`<button type="button" data-resource-market="${key}" aria-pressed="${key===detailMarket}">${COUNTRIES[key]}</button>`).join('')}
       </div>
       <div data-resource-quote></div>
-      <div class="resource-period-tabs" role="group" aria-label="Период истории">
+      <div class="resource-period-tabs chart-period-switch" role="group" aria-label="Период истории" style="--period-index:${CHART_PERIODS.indexOf(detailPeriod)}">
         ${CHART_PERIODS.map(key=>`<button type="button" data-resource-period="${key}" aria-pressed="${key===detailPeriod}">${PERIOD_LABELS[key]}</button>`).join('')}
       </div>
       <div data-resource-chart-area>
@@ -220,7 +222,9 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
     const marketTabs=detail.querySelector('.resource-market-tabs');
     marketTabs.style.setProperty('--market-index',MARKETS.indexOf(detailMarket));
     setSelection(marketTabs.querySelectorAll('[data-resource-market]'),detailMarket,'resourceMarket');
-    setSelection(detail.querySelectorAll('[data-resource-period]'),detailPeriod,'resourcePeriod');
+    const periodTabs=detail.querySelector('.resource-period-tabs');
+    periodTabs.style.setProperty('--period-index',CHART_PERIODS.indexOf(detailPeriod));
+    setSelection(periodTabs.querySelectorAll('[data-resource-period]'),detailPeriod,'resourcePeriod');
 
     detail.querySelector('[data-resource-quote]').innerHTML=view
       ? `<div class="resource-detail-quote"><strong>${Number.isFinite(view.price)?numbers.format(view.price):'—'}<small>${escape(view.currency)} / ${escape(view.unit||'ед.')}</small></strong><span>${escape(date(view.updatedAt))}</span></div>`

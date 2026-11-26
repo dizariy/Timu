@@ -18,21 +18,25 @@ export function createLiquidBanner(hero) {
   let revealed = false;
   let onScreen = true;
   let field, image;
-  let elapsed = 0, started = null, lastPaint = 0, request = 0;
+  let elapsed = 0, previousFrame = null, request = 0;
+  let densityLimit = 1.5;
+  let sampleFrames = 0, sampleCost = 0;
 
   function sizeSurface() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    // The light has soft edges. Full device resolution is reserved for the
-    // wordmark and fine grain, which sit on their own layers above the canvas.
-    const scale = Math.min(1, Math.sqrt(32000 / (w * h)));
+    if (!w || !h) return false;
+    // Render thin folds at a screen pixel or finer. Limit only extra HiDPI
+    // samples so a large banner never stretches a thumbnail over its edges.
+    const scale = Math.min(window.devicePixelRatio || 1, densityLimit,
+      Math.max(1, Math.sqrt(600_000 / (w * h))));
     const width = Math.max(1, Math.round(w * scale));
     const height = Math.max(1, Math.round(h * scale));
-    if (field && width === canvas.width && height === canvas.height) return;
+    if (field && width === canvas.width && height === canvas.height) return false;
     canvas.width = width;
     canvas.height = height;
     field = createLiquidFrame(width, height);
     image = new ImageData(field.pixels, width, height);
+    return true;
   }
 
   function paint(time) {
@@ -42,40 +46,51 @@ export function createLiquidBanner(hero) {
   }
 
   function tick(now) {
-    const frameMs = 1000 / 30;
-    const delta = now - lastPaint;
-    if (delta >= frameMs) {
-      paint(elapsed + now - started);
-      lastPaint = now - delta % frameMs;
+    // Advance on each display frame. A long task should slow the stream
+    // briefly rather than make its contours teleport when painting resumes.
+    if (previousFrame !== null) {
+      elapsed = (elapsed + Math.min(40, now - previousFrame)) % GRADIENT_CYCLE_MS;
     }
+    previousFrame = now;
+    const began = performance.now();
+    if (sampleFrames === 60) {
+      if (sampleCost / sampleFrames > 6 && canvas.width > canvas.clientWidth) {
+        densityLimit = Math.max(1, canvas.width / canvas.clientWidth * .85);
+        sizeSurface();
+      }
+      sampleFrames = 0;
+      sampleCost = 0;
+    }
+    paint(elapsed);
+    sampleCost += performance.now() - began;
+    sampleFrames++;
     request = requestAnimationFrame(tick);
   }
 
-  function pause(now) {
+  function pause() {
     cancelAnimationFrame(request);
     request = 0;
-    if (started !== null) elapsed = (elapsed + now - started) % GRADIENT_CYCLE_MS;
-    started = null;
+    previousFrame = null;
   }
 
   function sync() {
-    const now = performance.now();
     const visible = onScreen && !document.hidden;
     hero.classList.toggle('gradient-paused', !visible || reduced.matches);
     if (!revealed || !visible || !context) {
-      pause(now);
+      pause();
       return;
     }
-    sizeSurface();
+    const resized = sizeSurface();
     if (reduced.matches) {
-      pause(now);
+      pause();
       paint(elapsed);
       return;
     }
-    if (started === null) started = now;
-    paint(elapsed + now - started);
-    lastPaint = now;
-    if (!request) request = requestAnimationFrame(tick);
+    if (resized || !request) paint(elapsed);
+    if (!request) {
+      previousFrame = document.timeline.currentTime ?? performance.now();
+      request = requestAnimationFrame(tick);
+    }
   }
 
   if (!context) hero.classList.add('liquid-still');
@@ -93,7 +108,7 @@ export function createLiquidBanner(hero) {
   return {
     reset(phase) {
       revealed = false;
-      pause(performance.now());
+      pause();
       elapsed = phase * GRADIENT_CYCLE_MS / PHASE_COUNT;
       hero.dataset.gradientPhase = String(phase);
     },

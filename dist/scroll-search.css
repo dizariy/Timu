@@ -1,3 +1,8 @@
+:root {
+  --search-dock-delay: 190ms;
+  --search-dock-duration: 220ms;
+}
+
 .search-anchor {
   position: sticky;
   top: env(safe-area-inset-top, 0px);
@@ -9,18 +14,28 @@
   width: calc(100% - (100% - 56px) * var(--shape));
   height: 56px;
   border-radius: calc(22px + 6px * var(--shape));
-  opacity: calc(1 - var(--search-handoff, 0));
+  opacity: 1;
   pointer-events: auto;
-  transition: none;
+  transition: opacity 150ms ease var(--search-dock-duration);
 }
 
 .search-shell.expanded {
   --shape: 0;
-  opacity: 1;
+  transition-delay: 0s;
 }
 
 .search-shell.manual {
   transition: width .24s var(--ease), border-radius .24s var(--ease), opacity .14s ease;
+}
+
+.search-shell.search-lowered:not(.expanded) {
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+.search-shell.search-unavailable {
+  opacity: 0;
+  transition: none;
 }
 
 .search-shell .search-icon {
@@ -43,9 +58,6 @@
   --nav-width: 354px;
   --dock-space: 72px;
   --dock-inset: 8px;
-  --normal-width: min(var(--nav-width), calc(100vw - 48px));
-  --open-width: min(var(--nav-width) + var(--dock-space), calc(100vw - 32px));
-  --handoff: var(--search-handoff, 0);
   position: fixed;
   z-index: 30;
   bottom: max(22px, env(safe-area-inset-bottom));
@@ -53,30 +65,71 @@
   translate: -50% 0;
   display: flex;
   align-items: center;
-  width: calc((1 - var(--handoff)) * var(--normal-width) + var(--handoff) * var(--open-width));
-  padding-inline-start: calc(var(--handoff) * var(--dock-space));
+  width: min(var(--nav-width), calc(100vw - 48px));
+  padding-inline-start: 0;
   border-radius: 28px;
   background: #f0f0f0;
   box-shadow: var(--pressed), 0 15px 45px #8d8d8d33, inset 0 0 0 1px #ffffff8c;
+  transition: width var(--search-dock-delay) var(--ease) var(--search-dock-duration),
+              padding-inline-start var(--search-dock-delay) var(--ease) var(--search-dock-duration);
+}
+
+.bottom-controls.search-docked {
+  width: min(var(--nav-width) + var(--dock-space), calc(100vw - 32px));
+  padding-inline-start: var(--dock-space);
+  transition-delay: 0s;
 }
 
 .bottom-controls .bottom-nav {
-  position: static;
+  --nav-padding: 7px;
+  --nav-gap: 7px;
+  position: relative;
+  inset: auto;
+  isolation: isolate;
   transform: none;
   width: 100%;
   max-width: none;
   min-width: 0;
+  gap: var(--nav-gap);
+  padding: var(--nav-padding);
   border-color: transparent;
   background: transparent;
   box-shadow: none;
 }
 
+.bottom-nav::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: var(--nav-padding);
+  inset-inline-start: var(--nav-padding);
+  width: calc((100% - 2 * var(--nav-padding) - 2 * var(--nav-gap)) / 3);
+  border-radius: 22px;
+  background: linear-gradient(140deg, #fafafa, #ededed);
+  box-shadow: 4px 5px 10px #c0c0c066, -4px -4px 9px #fff;
+  translate: 0 0;
+  pointer-events: none;
+  transition: translate .44s var(--ease);
+}
+
+.bottom-nav:has(#nav-settings[aria-current="page"])::before {
+  translate: calc(200% + 2 * var(--nav-gap)) 0;
+  transition-timing-function: ease-in-out;
+}
+
+.bottom-controls .bottom-nav button.selected {
+  background: none;
+  box-shadow: none;
+}
+
+.bottom-controls .bottom-nav button { transition: color .25s ease; }
+.bottom-controls .bottom-nav button img { transition: opacity .25s ease; }
+
 .dock-search {
   position: absolute;
   left: var(--dock-inset);
   top: 50%;
-  --offset: calc((1 - var(--handoff)) * var(--dock-space));
-  translate: calc(-1 * var(--offset)) -50%;
+  translate: 0 -50%;
   width: 56px;
   height: 56px;
   padding: 16px;
@@ -85,13 +138,25 @@
   background: #f0f0f0;
   color: #777;
   box-shadow: var(--pressed);
-  opacity: var(--handoff);
-  clip-path: inset(-9px -9px -9px max(-9px, calc(var(--offset) - var(--dock-inset))));
+  opacity: 0;
+  scale: .93;
   pointer-events: none;
+  transition: opacity var(--search-dock-duration) ease, scale var(--search-dock-duration) var(--ease);
 }
 
 .bottom-controls.search-docked .dock-search {
+  opacity: 1;
+  scale: 1;
   pointer-events: auto;
+  transition-delay: var(--search-dock-delay);
+}
+
+@supports (transition-behavior: allow-discrete) {
+  .bottom-controls.search-docked .dock-search {
+    transition-property: opacity, scale, pointer-events;
+    transition-duration: var(--search-dock-duration), var(--search-dock-duration), 0s;
+    transition-behavior: allow-discrete;
+  }
 }
 
 .dock-search svg {
@@ -119,7 +184,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .search-shell.manual {
+  .search-shell,
+  .search-shell.manual,
+  .bottom-controls,
+  .bottom-controls.search-docked,
+  .bottom-nav::before,
+  .dock-search,
+  .bottom-controls.search-docked .dock-search {
     transition: none;
   }
 }

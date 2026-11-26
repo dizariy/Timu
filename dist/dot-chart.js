@@ -1,15 +1,18 @@
+import {localizedDate, localizedNumber} from './i18n.js';
+
 export const DOT_CHART_GEOMETRY = Object.freeze({
   width: 560, height: 202, left: 8, right: 507, top: 16, bottom: 170,
 });
 export const CHART_PERIODS = Object.freeze(['1M', '3M', '1Y', 'ALL']);
 const MAX_COLUMNS = 72;
 const ROWS = 21;
-const DOT_RADIUS = 1.75;
+export const DOT_RADIUS = 1.75;
+export const DOT_ROW_HEIGHT = (DOT_CHART_GEOMETRY.bottom - DOT_CHART_GEOMETRY.top) / (ROWS - 1);
 const escape = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
-const shortDate = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short', timeZone:'UTC'});
-const valueFormat = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2});
+const shortDate = localizedDate({day:'numeric', month:'short', timeZone:'UTC'});
+const valueFormat = localizedNumber({maximumFractionDigits:2});
 const defaultDate = date => shortDate.format(new Date(date + 'T12:00:00Z'));
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const {width, height, left, right, top, bottom} = DOT_CHART_GEOMETRY;
@@ -56,7 +59,6 @@ export function buildDotChartModel(points) {
   const pad = Math.max((high - low) * .15, Math.abs(high) * .005, .01);
   const min = low - pad, max = high + pad;
   const indices = sampledIndices(points.length, lowIndex, highIndex);
-  const rowHeight = plotHeight / (ROWS - 1);
   const rowForValue = value => clamp(Math.round((value - min) / (max - min) * (ROWS - 1)), 0, ROWS - 1);
   const topRow = Math.max(1, rowForValue(high));
   const middleRow = Math.max(1, Math.round(topRow / 2));
@@ -70,7 +72,7 @@ export function buildDotChartModel(points) {
     const highestRow = rowForValue(close);
     const x = left + (indices.length === 1 ? .5 : slot / (indices.length - 1)) * (right - left);
     const dots = Array.from({length: highestRow + 1}, (_, row) => ({
-      y: bottom - row * rowHeight, color: rowColors[row],
+      y: bottom - row * DOT_ROW_HEIGHT, color: rowColors[row],
     }));
     return {index, x, y: dots.at(-1).y, date, close, dots};
   });

@@ -1,3 +1,5 @@
+import {localizedDate, localizedNumber} from './i18n.js';
+
 const marketInfo = {
   BY: {name:'Беларусь', currency:'BYN', zone:'Europe/Minsk'},
   RU: {name:'Россия', currency:'RUB', zone:'Europe/Moscow'},
@@ -8,9 +10,9 @@ const quoteFreshnessMs = 30 * 60_000;
 const clientCacheMs = 10 * 60_000;
 const dayMs = 86_400_000;
 const panelState = new WeakMap();
-const priceFormat = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2});
-const smallNumberFormat = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:4});
-const calendarFormat = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'});
+const priceFormat = localizedNumber({maximumFractionDigits:2});
+const smallNumberFormat = localizedNumber({maximumFractionDigits:4});
+const calendarFormat = localizedDate({day:'numeric', month:'long', year:'numeric', timeZone:'UTC'});
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
 }[character]));

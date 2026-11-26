@@ -22,6 +22,9 @@
   <link rel="stylesheet" href="scroll-search.css">
   <link rel="stylesheet" href="card-surfaces.css">
   <link rel="stylesheet" href="hero-gradient.css">
+  <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="profile-editor.css">
+  <link rel="stylesheet" href="premium.css">
   <link rel="preload" as="image" href="assets/timu.png">
   <script type="module" src="app.js"></script>
 </head>
@@ -29,6 +32,7 @@
   <a class="skip" href="#feed">К новостям</a>
   <div id="splash" aria-hidden="true"></div>
   <main class="app-shell">
+    <div id="home-view">
     <header class="hero" id="hero">
       <div class="hero-art" aria-hidden="true">
         <div class="hero-field">
@@ -48,24 +52,82 @@
     </div>
     <div class="body-grid">
       <section class="feed-section" aria-labelledby="home-title">
-        <div class="section-title"><div><h1 id="home-title">Домашняя</h1></div><button id="saved-toggle" class="round raised" aria-label="Показать сохранённые" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6.5 4.5h11v16L12 17l-5.5 3.5Z"/></svg></button></div>
+        <div class="section-title"><h1 id="home-title">Новости</h1><button id="saved-toggle" class="round raised" aria-label="Показать сохранённые" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6.5 4.5h11v16L12 17l-5.5 3.5Z"/></svg></button></div>
+        <div class="section-descriptions">
+          <p id="news-description" data-section="all">События мировой экономики и новости компаний США и России, которые могут повлиять на стоимость акций.</p>
+          <p data-section="currency" aria-hidden="true">Курсы наличного доллара и евро в Беларуси. Сравнивайте цены покупки и продажи в разных банках.</p>
+          <p data-section="commodities" aria-hidden="true">Сравнивайте мировые цены на сырьё с данными России и Беларуси. История цен — в карточках.</p>
+        </div>
         <div class="data-note"><span class="status-dot"></span><span id="news-status" aria-live="polite">Подключаем ленту…</span></div>
-        <div class="filters" aria-label="Фильтр новостей"><button class="active" data-filter="all" aria-pressed="true">Всё</button><button data-filter="currency" aria-pressed="false">Валюта</button><button data-filter="commodities" aria-pressed="false">Сырьё</button><button id="catalog-open" aria-haspopup="dialog">Компании</button></div>
-        <div class="filter-tools" id="filter-tools"><button id="news-filter" aria-label="Фильтр новостей" aria-haspopup="dialog" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg><span id="news-filter-label">Фильтр</span></button><span id="filter-summary" class="filter-summary"></span></div>
-        <div class="results-header"><span id="result-label" aria-live="polite">События компаний</span><button id="news-refresh" class="news-refresh refresh-control" aria-label="Обновить новости">Обновить</button></div>
-        <div id="company-results" class="company-results"></div>
-        <div id="commodities" hidden></div>
-        <div id="currency" hidden></div>
-        <div id="feed" class="feed"><div class="loading-card">Собираем вашу ленту…</div></div><button id="feed-more" class="small-button feed-more" hidden>Показать ещё</button>
+        <div class="filters" role="group" aria-label="Разделы домашней страницы"><button class="active" data-filter="all" aria-pressed="true">Новости</button><button data-filter="currency" aria-pressed="false">Валюта</button><button data-filter="commodities" aria-pressed="false">Сырьё</button><button id="catalog-open" aria-haspopup="dialog" aria-controls="detail-dialog" aria-expanded="false" aria-pressed="false">Компании</button></div>
+        <div class="section-content">
+          <div class="filter-tools" id="filter-tools"><button id="news-filter" aria-label="Фильтр новостей" aria-haspopup="dialog" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg><span id="news-filter-label">Фильтр</span></button><span id="filter-summary" class="filter-summary"></span></div>
+          <div class="results-header"><span id="result-label" aria-live="polite">События компаний</span><button id="news-refresh" class="news-refresh refresh-control" aria-label="Обновить новости">Обновить</button></div>
+          <div id="company-results" class="company-results"></div>
+          <div id="commodities" hidden></div>
+          <div id="currency" hidden></div>
+          <div id="feed" class="feed"><div class="loading-card">Собираем вашу ленту…</div></div><button id="feed-more" class="small-button feed-more" hidden>Показать ещё</button>
+        </div>
       </section>
       <aside class="sidebar">
         <section class="soft-panel"><p class="eyebrow">ДЕРЖИТЕ В ПОЛЕ ЗРЕНИЯ</p><h2>Компании</h2><div id="company-list"></div><button id="all-companies" class="text-button">Все компании</button></section>
       </aside>
     </div>
+    </div>
+    <section class="settings-view" id="settings-view" aria-labelledby="settings-title" hidden>
+      <header class="profile-banner">
+        <img class="profile-photo" alt="" width="1860" height="846" loading="lazy" decoding="async"
+          src="assets/profile-background.webp"
+          srcset="assets/profile-background-900.webp 900w, assets/profile-background.webp 1860w"
+          sizes="(max-width: 620px) calc((100vw - 28px) * 1.42), 760px">
+        <div class="profile-heading">
+          <span class="profile-mark"><img src="assets/timu.png" width="358" height="187" alt=""></span>
+          <div class="profile-heading-copy">
+            <h1 id="settings-title" tabindex="-1" data-i18n-ignore>Мой профиль</h1>
+            <button type="button" class="profile-edit" id="profile-edit" aria-controls="profile-editor" data-i18n-ignore><span>Редактировать</span><span aria-hidden="true">›</span></button>
+          </div>
+        </div>
+      </header>
+      <section class="settings-section" aria-labelledby="general-title">
+        <h2 id="general-title">Общие</h2>
+        <div class="settings-group">
+          <button class="settings-row settings-option" type="button" id="settings-appearance">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>
+            <span data-i18n="Оформление">Оформление</span><span class="settings-value" data-i18n="Светлое">Светлое</span>
+          </button>
+          <button class="settings-row settings-option" type="button" id="settings-language" aria-haspopup="dialog">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+            <span data-i18n="Язык">Язык</span><span class="settings-value" id="settings-language-value" data-i18n-ignore>Русский</span>
+          </button>
+          <button class="settings-row settings-option" type="button" id="settings-sources" aria-haspopup="dialog">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.4"/><rect x="14" y="4" width="6" height="6" rx="1.4"/><rect x="4" y="14" width="6" height="6" rx="1.4"/><rect x="14" y="14" width="6" height="6" rx="1.4"/></svg>
+            <span data-i18n="Источники">Источники</span><span class="settings-value" data-i18n="Все">Все</span>
+          </button>
+        </div>
+      </section>
+      <section class="settings-section" aria-labelledby="notifications-title">
+        <h2 id="notifications-title">Уведомления</h2>
+        <div class="settings-group">
+          <button class="settings-row" type="button" role="switch" aria-checked="true" data-notification="urgent">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 6-2 7-2 9h16c0-2-2-3-2-9m-8 12a2 2 0 0 0 4 0"/></svg>
+            <span>Срочные сообщения</span><span class="settings-switch" aria-hidden="true"></span>
+          </button>
+          <button class="settings-row" type="button" role="switch" aria-checked="true" data-notification="publications">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8.5 8.5h7m-7 4h7m-7 4h4"/></svg>
+            <span>Новые публикации</span><span class="settings-switch" aria-hidden="true"></span>
+          </button>
+          <button class="settings-row" type="button" role="switch" aria-checked="false" data-notification="digest">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+            <span>Ежедневная сводка</span><span class="settings-switch" aria-hidden="true"></span>
+          </button>
+        </div>
+        <p class="settings-note">Выбор сохраняется на этом устройстве.</p>
+      </section>
+    </section>
   </main>
   <div class="bottom-controls" id="bottom-controls">
     <button class="dock-search" id="search-dock" type="button" aria-label="Открыть поиск" aria-controls="search" aria-expanded="false" inert><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="7.2"/><path d="m16.3 16.3 4.6 4.6"/></svg></button>
-    <nav class="bottom-nav" aria-label="Основная навигация"><button class="selected" id="nav-home" aria-current="page"><img src="assets/home.svg" alt=""><span>Домашняя</span></button><button class="upcoming" data-upcoming="Обучение" aria-label="Обучение — в разработке"><img src="assets/learning.svg" alt=""><span>Обучение</span></button><button class="upcoming" data-upcoming="Настройки" aria-label="Настройки — в разработке"><img src="assets/settings.svg" alt=""><span>Настройки</span></button></nav>
+    <nav class="bottom-nav" aria-label="Основная навигация"><button class="selected" id="nav-home" aria-current="page" aria-controls="home-view"><img src="assets/home.svg" alt=""><span>Домашняя</span></button><button type="button" id="nav-learning" aria-haspopup="dialog" aria-controls="detail-dialog"><img src="assets/learning.svg" alt=""><span>Обучение</span></button><button id="nav-settings" aria-controls="settings-view"><img src="assets/settings.svg" alt=""><span>Настройки</span></button></nav>
   </div>
   <dialog id="detail-dialog" aria-labelledby="dialog-title"><div class="dialog-scroll"><div class="dialog-top"><div class="drag-handle"></div><button id="dialog-close" class="round raised close-control" aria-label="Закрыть окно">×</button></div><div id="dialog-content"></div></div></dialog>
   <div class="toast" id="toast" role="status"></div>

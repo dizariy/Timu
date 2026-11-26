@@ -1,6 +1,5 @@
 const DOCK_AFTER_HERO = 64;
 const COLLAPSE_DISTANCE = 204;
-const DOCK_BLEND_DISTANCE = 80;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const ease = value => value * value * (3 - 2 * value);
@@ -9,8 +8,7 @@ export function searchScrollState(scrollTop, heroBottom) {
   const end = Math.max(1, heroBottom - 16);
   const start = Math.max(0, end - COLLAPSE_DISTANCE);
   const progress = clamp((scrollTop - start) / (end - start), 0, 1);
-  const handoff = clamp((scrollTop - heroBottom - DOCK_AFTER_HERO) / DOCK_BLEND_DISTANCE + .5, 0, 1);
-  return {progress, handoff, collapsed: progress === 1, docked: handoff >= .5};
+  return {progress, collapsed: progress === 1, docked: scrollTop >= heroBottom + DOCK_AFTER_HERO};
 }
 
 export function createScrollSearch({dialog, applyQuery}) {
@@ -24,31 +22,28 @@ export function createScrollSearch({dialog, applyQuery}) {
   let heroBottom;
   let queryTimer;
   let frame = 0;
+  let enabled = true;
   let expanded = false;
   let docked = false;
   let lastBlur;
   let lastProgress;
-  let lastHandoff;
   let fieldHidden = false;
 
   function update() {
     frame = 0;
-    const {progress, handoff, collapsed, docked: nextDocked} = searchScrollState(scrollY, heroBottom);
+    const state = searchScrollState(scrollY, heroBottom);
+    const {progress, collapsed} = state;
+    const nextDocked = enabled && state.docked;
     const active = document.activeElement;
-    const moveFocus = !expanded && docked !== nextDocked && active === (docked ? dock : trigger);
+    const moveFocus = enabled && !expanded && docked !== nextDocked && active === (docked ? dock : trigger);
     docked = nextDocked;
     shell.classList.toggle('collapsed', collapsed);
     shell.classList.toggle('expanded', expanded);
+    shell.classList.toggle('search-lowered', docked);
     controls.classList.toggle('search-docked', docked);
     if (progress !== lastProgress) {
       shell.style.setProperty('--search-collapse', ease(progress).toFixed(4));
       lastProgress = progress;
-    }
-    if (handoff !== lastHandoff) {
-      const blend = ease(handoff).toFixed(4);
-      shell.style.setProperty('--search-handoff', blend);
-      controls.style.setProperty('--search-handoff', blend);
-      lastHandoff = handoff;
     }
     const hideField = !expanded && progress >= .84;
     if (fieldHidden !== hideField) {
@@ -56,7 +51,8 @@ export function createScrollSearch({dialog, applyQuery}) {
       field.tabIndex = fieldHidden ? -1 : 0;
       field.setAttribute('aria-hidden', String(fieldHidden));
     }
-    if (shell.inert !== (docked && !expanded)) shell.inert = docked && !expanded;
+    const hideShell = !enabled || (docked && !expanded);
+    if (shell.inert !== hideShell) shell.inert = hideShell;
     if (dock.inert === docked) dock.inert = !docked;
     trigger.setAttribute('aria-expanded', String(expanded));
     dock.setAttribute('aria-expanded', String(expanded));
@@ -75,6 +71,7 @@ export function createScrollSearch({dialog, applyQuery}) {
   }
 
   function openSearch() {
+    if (!enabled) return;
     shell.classList.add('manual');
     expanded = true;
     if (frame) cancelAnimationFrame(frame);
@@ -119,7 +116,7 @@ export function createScrollSearch({dialog, applyQuery}) {
     if (expanded && !shell.contains(event.target) && !dock.contains(event.target)) collapseSearch(false);
   });
   document.addEventListener('keydown', event => {
-    if (dialog.open || event.defaultPrevented) return;
+    if (!enabled || dialog.open || event.defaultPrevented) return;
     if (event.key === 'Escape' && expanded) {
       event.preventDefault();
       collapseSearch(true);
@@ -143,4 +140,16 @@ export function createScrollSearch({dialog, applyQuery}) {
     }, {passive: false});
   }
   measure();
+
+  return {
+    setEnabled(value) {
+      if (enabled === value) return;
+      enabled = value;
+      if (!enabled) expanded = false;
+      shell.classList.remove('manual');
+      shell.classList.toggle('search-unavailable', !enabled);
+      controls.classList.toggle('search-unavailable', !enabled);
+      measure();
+    }
+  };
 }

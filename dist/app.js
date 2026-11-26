@@ -9,10 +9,14 @@ import {closeIcon,searchIcon,refreshIcon} from './ui-icons.js';
 import {createNewsTranslations,needsTranslation} from './news-translation-client.js';
 import {createCurrencyPanel} from './currency.js';
 import {CHART_PERIODS,buildDotChartModel,renderDotChart,bindDotChartInspection,bindChartPeriodWheel} from './dot-chart.js';
+import {animateCompanyChart} from './dot-chart-motion.js';
 import {installSoftScrollbars} from './soft-scrollbars.js';
 import {createScrollSearch} from './scroll-search.js';
+import {bindSettings} from './settings.js';
+import {getLanguage, initLanguage, localizedDate, localizedNumber} from './i18n.js';
 import {NEWS_PRIORITY_LABELS} from './news-priority.js';
 const translations=createNewsTranslations();
+initLanguage();
 let lastCurrencyStatus={};
 let lastCommodityStatus={};
 const $ = s => document.querySelector(s);
@@ -22,28 +26,35 @@ const icons = {bookmark:'<svg viewBox="0 0 24 24"><path d="M6.5 4.5h11v16L12 17l
 const read = (k, fallback) => {try{return JSON.parse(localStorage.getItem(k)) ?? fallback}catch{return fallback}};
 const save = (k,v) => {try{localStorage.setItem(k, JSON.stringify(v));return true}catch{return false}};
 const state = {savedArticles:normalizeNews({news:read('timu.savedArticles',[])}),feedLimit:30,newsFilters:normalizeNewsFilters(read('timu.newsFilters',null)),news:[], companies:[], filter:'all', query:'', savedOnly:false, saved:new Set(read('timu.saved',[])), following:new Set(read('timu.following',['META','AAPL','NVDA','MSFT'])), imported:read('timu.histories',{}), period:'3M', symbol:null};
-const dateFormat = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'});
-const longDateFormat = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-const numberFormat = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,minimumFractionDigits:2});
+const dateFormat = localizedDate({day:'numeric',month:'short',timeZone:'UTC'});
+const longDateFormat = localizedDate({day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const numberFormat = localizedNumber({maximumFractionDigits:2,minimumFractionDigits:2});
+const percentFormat = localizedNumber({style:'percent',maximumFractionDigits:2,minimumFractionDigits:2,signDisplay:'exceptZero',useGrouping:false});
 const fmtDate = (date,year=false) => (year?longDateFormat:dateFormat).format(new Date(newsDay(date)+'T12:00:00Z')).replace(' г.','');
-const percent = n => `${n>0?'+':''}${(n*100).toFixed(2).replace('.',',')}%`;
+const percent = n => percentFormat.format(n).replace(/\s(?=%)/,'');
 const fixed = n => numberFormat.format(n);
 const companyKey = c => c.id || c.symbol;
 const company = key => state.companies.find(c=>companyKey(c)===key) || state.companies.find(c=>c.symbol===key) || {id:key,symbol:key,name:key,colors:null,logo:null};
-const hasBrand = c => Boolean(c.logo && Array.isArray(c.colors) && c.colors.length===2);
+const unavailableMarks = new Set();
+const hasBrand = c => Boolean(c.logo && !unavailableMarks.has(c.logo) && Array.isArray(c.colors) && c.colors.length===2);
 const color = c => {const colors=hasBrand(c)?c.colors:['#8b3dff','#04002b'];return `--c1:${colors[0]};--c2:${colors[1]}`};
 function logo(c){return hasBrand(c) ? `<img src="${escape(c.logo)}" alt="" loading="lazy" width="62" height="62">` : '<svg class="fallback-logo" viewBox="0 0 358 187" aria-hidden="true"><rect width="358" height="187" fill="currentColor" mask="url(#timu-mask)"/></svg>'}
 function mini(c){return `<span class="company-mini ${hasBrand(c)?'':'missing-brand'}" style="${color(c)}">${logo(c)}</span>`}
 function row(c){return `<button class="company-row" data-company="${escape(companyKey(c))}" aria-label="Открыть ${escape(c.name)}">${mini(c)}<span><strong>${escape(c.name)}</strong><small>${escape(c.symbol)} · ${c.exchange||'NASDAQ'}</small></span></button>`}
+function companyNameMark(name) {
+  const compact = name.length > 32 ? ' compact' : '';
+  return `<span class="company-name-mark${compact}" translate="no" aria-hidden="true"><strong>${escape(name)}</strong><svg viewBox="0 0 358 187"><rect width="358" height="187" fill="currentColor" mask="url(#timu-mask)"/></svg></span>`;
+}
 function card(n) {
-  const text = translations.peek(n) || n;
+  const text = getLanguage() === 'ru' ? translations.peek(n) || n : n;
   const c = company(n.companyId || n.symbol);
+  const companyName = c.name && c.name !== c.id && c.name !== c.symbol ? c.name : n.company || c.name;
   const saved = state.saved.has(n.id);
   const added = n.addedAt || n.publishedAt;
   const label = NEWS_PRIORITY_LABELS[n.priority] || NEWS_PRIORITY_LABELS.ordinary;
   const note = n.priorityNote ? ` · ${n.priorityNote}` : '';
   return `<article data-news-id="${escape(n.id)}" class="news-card ${n.symbol === 'META' ? 'meta' : ''} ${hasBrand(c) ? '' : 'missing-brand'}" style="${color(c)}">
-    <button class="company-logo-button" data-company="${escape(n.companyId || n.symbol)}" aria-label="График и новости ${escape(c.name)}">${logo(c)}</button>
+    <button class="company-logo-button" data-company="${escape(n.companyId || n.symbol)}" data-company-name="${escape(companyName)}" aria-label="График и новости ${escape(companyName)}">${hasBrand(c) ? logo(c) : companyNameMark(companyName)}</button>
     <div class="card-body">
       <div class="card-pills"><time class="pill date priority-${n.priority || 'ordinary'}" datetime="${added}" title="${escape(label + note)}" aria-label="${label}. Добавлено ${fmtDate(added,true)}">${fmtDate(added)}</time></div>
       <button class="news-open" data-news="${n.id}"><h3>${escape(text.title)}</h3><p>${escape(text.summary)}</p></button>
@@ -82,30 +93,39 @@ dialogScroll.tabIndex=-1;
 dialogScroll.autofocus=true;
 const softScrollbars=installSoftScrollbars(dialog);
 function openDialog(html){dialogGeneration++;returnFocus=dialog.open?returnFocus:document.activeElement;$('#dialog-content').innerHTML=html;if(!dialog.open){dialog.showModal();document.body.classList.add('no-scroll')}dialogScroll.scrollTop=0;softScrollbars.refresh();dialogScroll.focus({preventScroll:true})}
-function closeDialog(){dialogGeneration++;dialog.close();document.body.classList.remove('no-scroll');returnFocus?.focus({preventScroll:true})}
+function closeDialog() {
+  dialogGeneration++;
+  dialog.close();
+  document.body.classList.remove('no-scroll');
+  if (catalogButton.getAttribute('aria-expanded') === 'true') showSectionSelection();
+  returnFocus?.focus({preventScroll: true});
+}
 $('#dialog-close').addEventListener('click',closeDialog);dialog.addEventListener('cancel',event=>{event.preventDefault();closeDialog()});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog()}});
 function openNews(id){
   const n=state.news.find(n=>n.id===id);if(!n)return;
-  let translated=translations.peek(n),showTranslated=Boolean(translated),loading=false;
-  const foreign=needsTranslation(n),text=translated||n;
-  openDialog(`<p class="eyebrow article-location"><button class="inline-link" data-company="${escape(n.companyId||n.symbol)}">${escape(n.company)}</button><span aria-hidden="true">/</span><button class="inline-link" id="article-catalog">Компании</button></p><h2 id="dialog-title" class="article-title">${escape(text.title)}</h2><p class="data-note">${fmtDate(n.publishedAt,true)} · ${escape(n.source)}</p><div class="translation-tools" ${foreign?'':'hidden'}><span id="translation-status" role="status">${translated?'Перевод · '+escape(translated.provider):'Переводим на русский…'}</span><button id="translation-toggle" ${translated?'':'disabled'}>${translated?'Оригинал':'На русском'}</button></div><p class="article-body">${escape(text.summary)}</p><div class="context-box"><strong>Почему это имеет значение</strong>${escape(n.relevance)}<p class="priority-reason"><b>${NEWS_PRIORITY_LABELS[n.priority] || NEWS_PRIORITY_LABELS.ordinary}</b> · ${escape(n.priorityNote || 'Категория определена по содержанию публикации.')}</p><p class="impact-explanation impact-${n.impact||'neutral'}">${escape(n.impactNote||'Направление влияния не установлено.')}</p></div><a class="primary-link" href="${escape(n.url)}" target="_blank" rel="noopener noreferrer">Читать первоисточник</a><button class="text-button" data-company="${escape(n.companyId||n.symbol)}">История ${escape(n.company)}</button>`);
+  const russianUI = getLanguage() === 'ru';
+  let translated = translations.peek(n);
+  let showTranslated = russianUI && Boolean(translated), loading = false;
+  const foreign = needsTranslation(n), text = showTranslated ? translated : n;
+  const initialStatus = showTranslated ? 'Перевод · ' + escape(translated.provider) : 'Оригинальный текст';
+  openDialog(`<p class="eyebrow article-location"><button class="inline-link" data-company="${escape(n.companyId||n.symbol)}">${escape(n.company)}</button><span aria-hidden="true">/</span><button class="inline-link" id="article-catalog">Компании</button></p><h2 id="dialog-title" class="article-title">${escape(text.title)}</h2><p class="data-note">${fmtDate(n.publishedAt,true)} · ${escape(n.source)}</p><div class="translation-tools" ${foreign?'':'hidden'}><span id="translation-status" role="status">${initialStatus}</span><button id="translation-toggle">${showTranslated?'Оригинал':'На русском'}</button></div><p class="article-body">${escape(text.summary)}</p><div class="context-box"><strong>Почему это имеет значение</strong>${escape(n.relevance)}<p class="priority-reason"><b>${NEWS_PRIORITY_LABELS[n.priority] || NEWS_PRIORITY_LABELS.ordinary}</b> · ${escape(n.priorityNote || 'Категория определена по содержанию публикации.')}</p><p class="impact-explanation impact-${n.impact||'neutral'}">${escape(n.impactNote||'Направление влияния не установлено.')}</p></div><a class="primary-link" href="${escape(n.url)}" target="_blank" rel="noopener noreferrer">Читать первоисточник</a><button class="text-button" data-company="${escape(n.companyId||n.symbol)}">История ${escape(n.company)}</button>`);
   const generation=dialogGeneration,current=()=>dialog.open&&generation===dialogGeneration;
   $('#article-catalog').onclick=openCatalog;
   const showLanguage=()=>{
     if(!current())return;const visible=showTranslated&&translated?translated:n;
     $('#dialog-title').textContent=visible.title;$('.article-body').textContent=visible.summary;
-    $('#translation-toggle').textContent=showTranslated?'Оригинал':'Перевод';
+    $('#translation-toggle').textContent=showTranslated?'Оригинал':russianUI?'Перевод':'На русском';
     $('#translation-status').textContent=showTranslated?'Перевод · '+translated.provider+' · сверьте важные детали с оригиналом':'Оригинальный текст';
   };
   const requestTranslation=async()=>{
     if(loading)return;loading=true;$('#translation-toggle').disabled=true;$('#translation-status').textContent='Переводим на русский…';
     const result=await translations.translate(n);loading=false;if(!current())return;
     $('#translation-toggle').disabled=false;
-    if(result.translated){translated=result;showTranslated=true;showLanguage();const card=$$('.news-card').find(el=>el.dataset.newsId===id);if(card){card.querySelector('h3').textContent=result.title;card.querySelector('.news-open p').textContent=result.summary}}
+    if(result.translated){translated=result;showTranslated=true;showLanguage();const card=$$('.news-card').find(el=>el.dataset.newsId===id);if(card&&russianUI){card.querySelector('h3').textContent=result.title;card.querySelector('.news-open p').textContent=result.summary}}
     else{$('#translation-status').textContent=result.status==='quota'?'Лимит перевода исчерпан. Показан оригинал.':'Перевод временно недоступен. Показан оригинал.';$('#translation-toggle').textContent='Повторить'}
   };
   $('#translation-toggle').onclick=()=>{if(translated){showTranslated=!showTranslated;showLanguage()}else requestTranslation()};
-  if(foreign&&!translated)requestTranslation();else if(translated)showLanguage();
+  if(foreign&&!translated&&russianUI)requestTranslation();else if(translated)showLanguage();
 }
 function seriesFor(symbol){const imported=state.imported[symbol];return imported?.points?.length>=2?imported:{points:createDemoSeries(symbol),demo:true,adjusted:false}}
 function openCompany(symbol){state.symbol=symbol;state.period='3M';renderCompany()}
@@ -139,18 +159,40 @@ function renderChart() {
     ? 'Расчёты показаны на синтетическом ряду. Загрузите историю для анализа компании.'
     : `Рост в ${(metrics.upShare * 100).toFixed(1).replace('.', ',')}% интервалов (${metrics.observations} изменений). Это историческая частота, а не вероятность роста завтра. Если в файле пропущены сессии, изменения относятся к соседним наблюдениям.`;
 
-  block.innerHTML = `
+  // Keep the period controls mounted so the indicator can slide and focus survives.
+  if (!block.hasChildNodes()) {
+    block.innerHTML = `
+      <div data-chart-quote></div>
+      <div class="periods chart-period-switch" role="group" aria-label="Период графика">
+        ${CHART_PERIODS.map(period => `<button type="button" data-period="${period}">${chartPeriodLabels[period]}</button>`).join('')}
+      </div>
+      <div data-chart-history></div>`;
+    block.querySelector('.periods').addEventListener('click', event => {
+      const button = event.target.closest('[data-period]');
+      if (!button || state.period === button.dataset.period) return;
+      state.period = button.dataset.period;
+      renderChart();
+      if (state.period !== button.dataset.period) {
+        block.querySelector('[data-period][aria-pressed="true"]')?.focus({preventScroll:true});
+      }
+    });
+  }
+  const periodTabs = block.querySelector('.periods');
+  periodTabs.style.setProperty('--period-index', CHART_PERIODS.indexOf(state.period));
+  for (const button of periodTabs.querySelectorAll('[data-period]')) {
+    const selected = button.dataset.period === state.period;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  block.querySelector('[data-chart-quote]').innerHTML = `
     <div class="quote-row">
       <div class="quote-main">
         <strong>${fixed(last.close)}<span class="quote-unit"> ${unit}</span></strong>
         <span class="change ${returnTone(metrics.totalReturn)}">${percent(metrics.totalReturn)} <small>за период</small></span>
       </div>
       <small>${description} · ${fmtDate(last.date)}</small>
-    </div>
-    <div class="periods" aria-label="Период графика">${CHART_PERIODS.map(period => {
-      const selected = state.period === period;
-      return `<button data-period="${period}" class="${selected ? 'active' : ''}" aria-pressed="${selected}">${chartPeriodLabels[period]}</button>`;
-    }).join('')}</div>
+    </div>`;
+  block.querySelector('[data-chart-history]').innerHTML = `
     <div class="chart-wrap">${renderDotChart(points, {formatDate: fmtDate, formatValue: fixed, model})}</div>
     <div class="chart-tooltip" id="chart-tooltip">${countLabel}</div>
     <div class="metrics">${metricCards.map(([label, value]) =>
@@ -158,14 +200,8 @@ function renderChart() {
     ).join('')}</div>
     <p class="analytics-explainer">${explanation}</p>`;
 
-  block.querySelectorAll('[data-period]').forEach(button => {
-    button.onclick = () => {
-      state.period = button.dataset.period;
-      renderChart();
-      block.querySelector(`[data-period="${state.period}"]`)?.focus({preventScroll:true});
-    };
-  });
   const svg = block.querySelector('#price-chart');
+  animateCompanyChart(block, svg, model);
   const tooltip = block.querySelector('#chart-tooltip');
   bindDotChartInspection(svg, {
     points, model,
@@ -188,20 +224,53 @@ function renderChart() {
   }
 }
 async function importCSV(e){const targetSymbol=state.symbol;const file=e.target.files?.[0];if(!file)return;if(file.size>1500000){toast('Файл слишком большой. Максимум 1,5 МБ.');return}try{const parsed=parsePriceCSV(await file.text());if(parsed.points.length<2)throw Error('Для графика нужны минимум две даты.');state.imported[targetSymbol]={...parsed,name:file.name,demo:false};const persisted=save('timu.histories',state.imported);if(dialog.open&&state.symbol===targetSymbol)renderCompany();toast(persisted?'История загружена — статистика пересчитана':'История загружена на эту сессию; хранилище заполнено')}catch(error){toast(error.message||'Не удалось прочитать CSV')}}
-function showInfo(section='data'){openDialog(`<h2 id="dialog-title">${section==='metrics'?'Как читается история':'Данные в timu'}</h2><div class="info-prose"><p>Лента автоматически получает публикации из подключённых источников и сопоставляет их с каталогом США и Московской биржи. У каждой публикации есть дата и первоисточник. Полнота новостей по каждому эмитенту зависит от источников; при потере связи остаётся сохранённая лента.</p><h3>Котировки и графики</h3><p>Поток биржевых цен акций ещё не подключён. По умолчанию график компании — явно обозначенный демонстрационный индекс. Вы можете загрузить CSV с реальной историей для конкретной компании. Никакие ключи доступа не запрашиваются в браузере.</p><h3>Что мы рассчитываем</h3><p>Изменение за период: последняя цена / первая − 1. Просадка: самое большое падение от предыдущего максимума. Лучший и худший день: изменения между соседними строками. Доля растущих интервалов: число положительных изменений / число всех изменений.</p><p>Для сопоставимой истории выбирайте скорректированные цены: обычное закрытие может содержать скачки из-за дробления акций. Валюта и периодичность определяются вашим файлом.</p><h3>Вероятности и реакция на новости</h3><p>Частота роста в прошлом не равна вероятности роста завтра. Для оценки реакции на похожие события нужны размеченные даты публикаций, биржевой календарь, скорректированные цены и сравнение с индексом. Без этих данных timu не показывает прогноз.</p><p>Следующий этап — подключение поставщика истории акций и проверка модели на отдельном историческом периоде. Приоритет новости определяется по описанному событию. Оценка возможного влияния на цену показана отдельно.</p><h3>Визуальные материалы</h3><p>Брендовые знаки — библиотека <a href="https://github.com/simple-icons/simple-icons" target="_blank" rel="noopener">Simple Icons</a>. Для отсутствующего логотипа используется timu.</p><button class="small-button" id="replay-intro">Повторить заставку</button></div>`);$('#replay-intro').onclick=()=>{closeDialog();window.scrollTo({top:0,behavior:'instant'});intro(true)}}
-document.addEventListener('click',e=>{const c=e.target.closest('[data-company]'),n=e.target.closest('[data-news]'),s=e.target.closest('[data-save]'),f=e.target.closest('[data-filter]');if(c)openCompany(c.dataset.company);else if(n)openNews(n.dataset.news);else if(s){const id=s.dataset.save;state.saved.has(id)?state.saved.delete(id):state.saved.add(id);save('timu.saved',[...state.saved]);state.savedArticles=state.news.filter(n=>state.saved.has(n.id));save('timu.savedArticles',state.savedArticles);renderFeed();toast(state.saved.has(id)?'Сохранено':'Удалено из сохранённого')}else if(f){state.feedLimit=30;state.filter=f.dataset.filter;$$('[data-filter]').forEach(b=>{b.classList.toggle('active',b===f);b.setAttribute('aria-pressed',b===f)});renderFeed()}else if(e.target.closest('[data-reset]')){state.query='';state.filter='all';state.savedOnly=false;state.feedLimit=30;state.newsFilters=defaultNewsFilters();save('timu.newsFilters',state.newsFilters);$('#search').value='';$$('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter==='all');b.setAttribute('aria-pressed',b.dataset.filter==='all')});renderFeed()}const pending=e.target.closest('[data-upcoming]');if(pending)toast(`${pending.dataset.upcoming} — следующий этап. Сейчас работает Домашняя.`)});
-$('#saved-toggle').onclick=()=>{if(['commodities','currency'].includes(state.filter)){state.filter='all';state.savedOnly=true;$$('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter==='all');b.setAttribute('aria-pressed',b.dataset.filter==='all')})}else state.savedOnly=!state.savedOnly;renderFeed()};
+function showInfo(section='data'){openDialog(`<h2 id="dialog-title">${section==='metrics'?'Как читается история':'Данные в timu'}</h2><div class="info-prose"><p>Лента автоматически получает публикации из подключённых источников и сопоставляет их с каталогом США и Московской биржи. У каждой публикации есть дата и первоисточник. Полнота новостей по каждому эмитенту зависит от источников; при потере связи остаётся сохранённая лента.</p><h3>Котировки и графики</h3><p>Поток биржевых цен акций ещё не подключён. По умолчанию график компании — явно обозначенный демонстрационный индекс. Вы можете загрузить CSV с реальной историей для конкретной компании. Никакие ключи доступа не запрашиваются в браузере.</p><h3>Что мы рассчитываем</h3><p>Изменение за период: последняя цена / первая − 1. Просадка: самое большое падение от предыдущего максимума. Лучший и худший день: изменения между соседними строками. Доля растущих интервалов: число положительных изменений / число всех изменений.</p><p>Для сопоставимой истории выбирайте скорректированные цены: обычное закрытие может содержать скачки из-за дробления акций. Валюта и периодичность определяются вашим файлом.</p><h3>Вероятности и реакция на новости</h3><p>Частота роста в прошлом не равна вероятности роста завтра. Для оценки реакции на похожие события нужны размеченные даты публикаций, биржевой календарь, скорректированные цены и сравнение с индексом. Без этих данных timu не показывает прогноз.</p><p>Следующий этап — подключение поставщика истории акций и проверка модели на отдельном историческом периоде. Приоритет новости определяется по описанному событию. Оценка возможного влияния на цену показана отдельно.</p><h3>Визуальные материалы</h3><p>Брендовые знаки — библиотека <a href="https://github.com/simple-icons/simple-icons" target="_blank" rel="noopener">Simple Icons</a>. В ленте компании без логотипа обозначены названием и подписью timu.</p><button class="small-button" id="replay-intro">Повторить заставку</button></div>`);$('#replay-intro').onclick=()=>{closeDialog();window.scrollTo({top:0,behavior:'instant'});intro(true)}}
+const sectionSwitch = $('.filters');
+const sectionButtons = [...sectionSwitch.querySelectorAll('button')];
+const catalogButton = $('#catalog-open');
+
+function showSectionSelection(catalogOpen = false) {
+  const activeSection = sectionButtons.find(button => button.dataset.filter === state.filter);
+  const selected = catalogOpen ? catalogButton : activeSection;
+  sectionSwitch.style.setProperty('--period-index', sectionButtons.indexOf(selected));
+  for (const button of sectionButtons) {
+    button.classList.toggle('active', button === selected);
+    button.setAttribute('aria-pressed', String(button === selected));
+  }
+  catalogButton.setAttribute('aria-expanded', String(catalogOpen));
+  $('#home-title').textContent = activeSection.textContent;
+  for (const description of $$('.section-descriptions > p')) {
+    description.setAttribute('aria-hidden', String(description.dataset.section !== state.filter));
+  }
+}
+
+document.addEventListener('click',e=>{const c=e.target.closest('[data-company]'),n=e.target.closest('[data-news]'),s=e.target.closest('[data-save]'),f=e.target.closest('[data-filter]');if(c)openCompany(c.dataset.company);else if(n)openNews(n.dataset.news);else if(s){const id=s.dataset.save;state.saved.has(id)?state.saved.delete(id):state.saved.add(id);save('timu.saved',[...state.saved]);state.savedArticles=state.news.filter(n=>state.saved.has(n.id));save('timu.savedArticles',state.savedArticles);renderFeed();toast(state.saved.has(id)?'Сохранено':'Удалено из сохранённого')}else if(f){state.feedLimit=30;state.filter=f.dataset.filter;showSectionSelection();renderFeed()}else if(e.target.closest('[data-reset]')){state.query='';state.filter='all';state.savedOnly=false;state.feedLimit=30;state.newsFilters=defaultNewsFilters();save('timu.newsFilters',state.newsFilters);$('#search').value='';showSectionSelection();renderFeed()}});
+$('#saved-toggle').onclick=()=>{if(['commodities','currency'].includes(state.filter)){state.filter='all';state.savedOnly=true;showSectionSelection()}else state.savedOnly=!state.savedOnly;renderFeed()};
 let catalogPromise,fullCatalogLoaded=false,catalogQuery='',catalogMarket='all',catalogLimit=60;
 async function ensureCatalog(){if(fullCatalogLoaded)return;if(catalogPromise)return catalogPromise;catalogPromise=(async()=>{const r=await fetch('assets/companies.json');if(!r.ok)throw Error('Каталог пока недоступен');const data=await r.json();state.companies=Array.isArray(data)?data:data.companies;fullCatalogLoaded=true;renderCompanies();renderFeed()})();try{await catalogPromise}catch(error){catalogPromise=null;throw error}}
-async function openCatalog(){catalogQuery='';catalogMarket='all';catalogLimit=60;openDialog('<h2 id="dialog-title">Компании</h2><div class="loading-card">Загружаем каталог…</div>');const requestGeneration=dialogGeneration;try{await ensureCatalog();if(!dialog.open||requestGeneration!==dialogGeneration)return;$('#dialog-content').innerHTML=`<h2 id="dialog-title">Компании</h2><p class="catalog-caption">США и Московская биржа · ${state.companies.length.toLocaleString('ru-RU')} бумаг</p><div class="catalog-search-shell">${searchIcon}<input class="catalog-search" id="catalog-search" type="search" aria-label="Поиск в каталоге" placeholder="Название или тикер" autocomplete="off"><button class="close-control" id="catalog-clear" aria-label="Очистить поиск компаний" disabled>${closeIcon}</button></div><div class="catalog-markets"><button class="active" aria-pressed="true" data-market="all">Все</button><button aria-pressed="false" data-market="US">США</button><button aria-pressed="false" data-market="RU">Мосбиржа</button></div><p class="catalog-count" id="catalog-count"></p><div id="catalog-rows"></div><button id="catalog-more" class="small-button">Показать ещё</button>`;$('#catalog-search').oninput=e=>{catalogQuery=e.target.value.trim().toLocaleLowerCase('ru');catalogLimit=60;$('#catalog-clear').disabled=!e.target.value;renderCatalogRows()};$('#catalog-clear').onclick=()=>{$('#catalog-search').value='';catalogQuery='';catalogLimit=60;$('#catalog-clear').disabled=true;renderCatalogRows();$('#catalog-search').focus()};$$('[data-market]').forEach(b=>b.onclick=()=>{catalogMarket=b.dataset.market;catalogLimit=60;$$('[data-market]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});renderCatalogRows()});$('#catalog-more').onclick=()=>{catalogLimit+=60;renderCatalogRows()};renderCatalogRows()}catch(error){if(!dialog.open||requestGeneration!==dialogGeneration)return;$('#dialog-content').innerHTML='<h2 id="dialog-title">Каталог не загрузился</h2><p class="article-body">Проверьте соединение и попробуйте ещё раз.</p>'}}
+async function openCatalog(){showSectionSelection(true);catalogQuery='';catalogMarket='all';catalogLimit=60;openDialog('<h2 id="dialog-title">Компании</h2><div class="loading-card">Загружаем каталог…</div>');const requestGeneration=dialogGeneration;try{await ensureCatalog();if(!dialog.open||requestGeneration!==dialogGeneration)return;$('#dialog-content').innerHTML=`<h2 id="dialog-title">Компании</h2><p class="catalog-caption">США и Московская биржа · ${state.companies.length.toLocaleString('ru-RU')} бумаг</p><div class="catalog-search-shell">${searchIcon}<input class="catalog-search" id="catalog-search" type="search" aria-label="Поиск в каталоге" placeholder="Название или тикер" autocomplete="off"><button class="close-control" id="catalog-clear" aria-label="Очистить поиск компаний" disabled>${closeIcon}</button></div><div class="catalog-markets"><button class="active" aria-pressed="true" data-market="all">Все</button><button aria-pressed="false" data-market="US">США</button><button aria-pressed="false" data-market="RU">Мосбиржа</button></div><p class="catalog-count" id="catalog-count"></p><div id="catalog-rows"></div><button id="catalog-more" class="small-button">Показать ещё</button>`;$('#catalog-search').oninput=e=>{catalogQuery=e.target.value.trim().toLocaleLowerCase('ru');catalogLimit=60;$('#catalog-clear').disabled=!e.target.value;renderCatalogRows()};$('#catalog-clear').onclick=()=>{$('#catalog-search').value='';catalogQuery='';catalogLimit=60;$('#catalog-clear').disabled=true;renderCatalogRows();$('#catalog-search').focus()};$$('[data-market]').forEach(b=>b.onclick=()=>{catalogMarket=b.dataset.market;catalogLimit=60;$$('[data-market]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});renderCatalogRows()});$('#catalog-more').onclick=()=>{catalogLimit+=60;renderCatalogRows()};renderCatalogRows()}catch(error){if(!dialog.open||requestGeneration!==dialogGeneration)return;$('#dialog-content').innerHTML='<h2 id="dialog-title">Каталог не загрузился</h2><p class="article-body">Проверьте соединение и попробуйте ещё раз.</p>'}}
 function renderCatalogRows(){const list=state.companies.filter(c=>(catalogMarket==='all'||c.market===catalogMarket||(!c.market&&catalogMarket==='US'))&&(!catalogQuery||`${c.name} ${c.symbol} ${c.aliases||''}`.toLocaleLowerCase('ru').includes(catalogQuery)));$('#catalog-rows').innerHTML=list.slice(0,catalogLimit).map(row).join('')||'<div class="empty">Ничего не найдено</div>';$('#catalog-count').textContent=`Найдено ${list.length.toLocaleString('ru-RU')} · показано ${Math.min(list.length,catalogLimit)}`;$('#catalog-more').hidden=list.length<=catalogLimit}
-$('#all-companies').onclick=openCatalog;$('#catalog-open').onclick=openCatalog;
-const goTop=()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});$('#nav-home').onclick=goTop;
+$('#all-companies').onclick=openCatalog;catalogButton.onclick=openCatalog;
+$('#nav-learning').addEventListener('click', () => {
+  openDialog(`<div class="premium-preview">
+    <div class="premium-heading">
+      <span class="premium-section"><img src="assets/learning.svg" alt="">Обучение</span>
+      <h2 id="dialog-title" translate="no">Timu Premium</h2>
+    </div>
+    <p id="premium-note">Подписка на обучение ещё в разработке. Цены появятся, когда раздел будет готов.</p>
+    <fieldset class="premium-terms" aria-describedby="premium-note"><legend>Срок подписки</legend>
+      ${[3, 6, 12].map(months =>
+        `<label><input type="radio" name="premium-term" value="${months}" ${months === 3 ? 'checked' : ''}><span>${months} ${months === 3 ? 'месяца' : 'месяцев'}</span></label>`
+      ).join('')}
+    </fieldset>
+  </div>`);
+});
+const goTop=()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 $('#dialog-close').innerHTML=closeIcon;
 $('#search-close').innerHTML=closeIcon;
 $('#search-close').setAttribute('aria-label','Очистить или свернуть поиск');
 $('#news-refresh').innerHTML=refreshIcon;
-createScrollSearch({
+const search = createScrollSearch({
   dialog,
   applyQuery(query) {
     state.feedLimit = 30;
@@ -209,6 +278,7 @@ createScrollSearch({
     renderFeed();
   }
 });
+bindSettings({search, read, save, goTop, openDialog, closeDialog, toast});
 const hero = $('#hero');
 const liquidBanner = createLiquidBanner(hero);
 let introRunning = false;
@@ -231,7 +301,6 @@ async function intro(replay = false) {
   brand.classList.remove('light', 'landed');
   brand.dataset.tone = 'dark';
   splash.classList.remove('done');
-  splash.style.transition = 'none';
   brand.style.transform = 'none';
 
   if (!reduced) {
@@ -240,7 +309,6 @@ async function intro(replay = false) {
     const dy = innerHeight / 2 - (bounds.top + bounds.height / 2);
     brand.style.transform = `translate(${dx}px, ${dy}px) scale(1.6)`;
     await wait(replay ? 80 : 200);
-    splash.style.transition = 'opacity 950ms ease';
     brand.style.transition = 'transform 1150ms cubic-bezier(.76,0,.19,1)';
     splash.classList.add('done');
     brand.style.transform = 'translate(0,0) scale(1)';
@@ -261,7 +329,7 @@ async function intro(replay = false) {
   introRunning = false;
 }
 $('#brand').onclick=()=>{goTop();setTimeout(()=>intro(true),350)};
-const newsTime=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'});
+const newsTime=localizedDate({day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'});
 let lastNewsStatus={},lastNewsSignature='';
 function receiveNews(data){
   const signature=data.news.map(n=>n.id+':'+n.title+':'+n.summary+':'+n.impact+':'+n.priority+':'+n.priorityNote+':'+n.companyId+':'+n.publishedAt).join('|');
@@ -311,6 +379,25 @@ document.addEventListener('visibilitychange', () => {
   newsFeed.onVisibility();
 });
 
-document.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement&&!e.target.src.endsWith('timu.png')){e.target.src='assets/timu.png';e.target.classList.add('fallback-logo');e.target.closest('.news-card,.company-mini')?.classList.add('missing-brand')}},true);
+document.addEventListener('timu:languagechange', () => {
+  showSectionSelection(catalogButton.getAttribute('aria-expanded') === 'true');
+  renderFeed();
+  renderCompanies();
+});
+
+document.addEventListener('error', e => {
+  const image = e.target;
+  if (!(image instanceof HTMLImageElement) || image.src.endsWith('timu.png')) return;
+  const logoButton = image.closest('.company-logo-button');
+  if (logoButton) {
+    unavailableMarks.add(image.getAttribute('src'));
+    logoButton.closest('.news-card').classList.add('missing-brand');
+    logoButton.innerHTML = companyNameMark(logoButton.dataset.companyName);
+    return;
+  }
+  image.src = 'assets/timu.png';
+  image.classList.add('fallback-logo');
+  image.closest('.company-mini')?.classList.add('missing-brand');
+}, true);
 init();
 

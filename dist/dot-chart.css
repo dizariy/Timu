@@ -1,4 +1,5 @@
 /* The price profile uses one dot size on a regular grid. */
+.dot-motion-surface { position: absolute; inset: 0 auto auto 0; width: 100%; height: auto; pointer-events: none; aspect-ratio: 560 / 202; }
 .chart-wrap .dot-price-chart{overflow:visible;stroke:none;outline:none;border-radius:10px}
 .chart-wrap .dot-price-chart .dot-grid{stroke:#dedede;stroke-width:1;stroke-dasharray:2 6;opacity:.75}
 .chart-wrap .dot-price-chart circle{stroke:none;pointer-events:none}
@@ -13,6 +14,76 @@
 .quote-row .change small{display:inline;margin:0;font-weight:400;color:inherit}
 .quote-row .change.positive,.metric .positive{color:#247443}
 .quote-row .change.negative,.metric .negative{color:#a7313b}
+
+.chart-period-switch,
+.filters {
+  --period-gap: 5px;
+  --period-inset: 4px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--period-gap);
+  padding: var(--period-inset);
+  position: relative;
+  isolation: isolate;
+  max-width: 100%;
+}
+
+.chart-period-switch::before,
+.filters::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--period-inset);
+  inset-inline-start: var(--period-inset);
+  width: calc((100% - 2 * var(--period-inset) - 3 * var(--period-gap)) / 4);
+  border-radius: 9px;
+  background: #fafafa;
+  box-shadow: 2px 2px 5px #c0c0c05c;
+  pointer-events: none;
+  transform: translateX(calc(var(--period-index, 0) * (100% + var(--period-gap))));
+  transition: transform 420ms cubic-bezier(.24,.74,.26,1);
+}
+
+.chart-period-switch > button,
+.filters > button {
+  position: relative;
+  transition: color 220ms ease;
+}
+
+.chart-period-switch > button[aria-pressed="true"],
+.filters > button[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+  color: var(--link-purple, #5d2b9e);
+}
+
+.filters {
+  width: min(100%, 26rem);
+  margin-inline: 0;
+  border-radius: 13px;
+  background: #ededed;
+  box-shadow: var(--pressed);
+}
+
+.filters > button, .filters #catalog-open {
+  min-width: 0;
+  padding: 9px 2px;
+  border-radius: 9px;
+  background: transparent;
+  font-size: clamp(11px, 1.8vw, 12px);
+  color: #707070;
+}
+
+.filters > button[aria-pressed="true"], .filters #catalog-open[aria-pressed="true"] {
+  color: var(--link-purple, #5d2b9e);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-period-switch::before,
+  .chart-period-switch > button,
+  .filters::before,
+  .filters > button { transition: none; }
+}
+
 @media (max-width: 480px) {
   .chart-wrap .dot-price-chart text{font-size:14px}
 }

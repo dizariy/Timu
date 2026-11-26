@@ -1,0 +1,245 @@
+.profile-heading-copy { min-width: 0; }
+.profile-heading h1 { overflow-wrap: anywhere; }
+.profile-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0;
+  color: #fff;
+  font: inherit;
+}
+
+.profile-edit > :last-child { font-size: 19px; line-height: 1; }
+.profile-edit:hover > :first-child { text-decoration: underline; text-underline-offset: 3px; }
+.profile-mark.has-avatar,
+.profile-editor-avatar.has-avatar {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.profile-mark.has-avatar img,
+.profile-editor-avatar.has-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: none;
+  mix-blend-mode: normal;
+}
+
+.app-shell:has(.is-profile-editing) {
+  max-width: none;
+  padding-inline: 0;
+}
+.settings-view.is-profile-editing { max-width: none; padding-inline: 0; }
+.settings-view.is-profile-editing > :not(.profile-editor) { display: none; }
+
+.profile-editor-hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  min-height: clamp(330px, 42vw, 475px);
+  overflow: hidden;
+  border-radius: 34px 34px 0 0;
+  background: #232332;
+  color: #fff;
+}
+
+.profile-editor-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #17142126, #17142130 40%, #171421bc 100%);
+  pointer-events: none;
+}
+
+.profile-editor-hero .profile-photo {
+  z-index: -2;
+  object-position: 42% 50%;
+}
+
+.profile-editor-close {
+  position: absolute;
+  top: 14px;
+  right: max(14px, env(safe-area-inset-right));
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  border: 1px solid #fff6;
+  border-radius: 50%;
+  background: #1b1524ac;
+  color: #fff;
+}
+
+.profile-editor-close svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.profile-editor-close:focus-visible,
+.profile-edit:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.profile-editor-close:hover { background: #1b1524; }
+
+.profile-editor-person {
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  width: min(100% - 34px, 430px);
+}
+
+.profile-editor-avatar {
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  width: clamp(110px, 30vw, 142px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 32%;
+  background: #eceef0;
+  box-shadow: 0 5px 16px #120f1845;
+}
+
+.profile-editor-avatar img {
+  display: block;
+  width: 88%;
+  height: auto;
+  mix-blend-mode: multiply;
+}
+
+.profile-editor-name {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: clamp(29px, 9vw, 42px);
+  font-weight: 500;
+  line-height: 1.05;
+  text-align: center;
+  text-shadow: 0 1px 5px #171421a0;
+}
+
+.profile-editor-name::placeholder { color: #fffc; }
+.profile-editor-name:focus { outline: none; border-color: #fff8; background: #17142166; }
+
+.profile-editor-edition {
+  position: absolute;
+  bottom: 12px;
+  left: max(16px, env(safe-area-inset-left));
+  color: #ffffffe8;
+  font-size: 11px;
+  letter-spacing: .045em;
+}
+
+.profile-editor-options { width: min(100% - 36px, 456px); margin: 24px auto 0; }
+.profile-avatar-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 4vw, 18px); }
+.profile-avatar-option {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 24%;
+  padding: 0;
+  background: transparent;
+  color: #8d8a95;
+}
+
+.profile-avatar-option img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: grayscale(1);
+  transition: filter .2s ease;
+}
+.profile-avatar-option[aria-pressed="true"] img,
+.profile-avatar-option:focus-visible img { filter: grayscale(0); }
+@media (hover: hover) {
+  .profile-avatar-option:hover img { filter: grayscale(0); }
+}
+.profile-avatar-option:disabled { background: #e4e6ea; cursor: default; }
+.profile-avatar-option:focus-visible { outline-color: var(--active-purple); }
+
+@media (max-width: 620px) {
+  .profile-editor-hero { border-radius: 28px 28px 0 0; }
+  .profile-editor-hero .profile-photo { object-position: 40% 50%; }
+  .profile-editor-options { width: min(100% - 36px, 310px); margin-top: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-avatar-option img { transition: none; }
+}
+
+/* A single copy of the photo bridges the two differently sized headers. */
+.is-photo-travelling {
+  z-index: 1;
+  overflow: visible;
+  background: transparent;
+}
+
+.is-photo-travelling > .profile-photo,
+.is-photo-travelling::after { visibility: hidden; }
+
+.profile-photo-travel {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: -1;
+  overflow: hidden;
+  contain: strict;
+  background: #232332;
+  pointer-events: none;
+}
+
+.profile-photo-travel > :is(img, span) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.profile-photo-travel > img { object-fit: cover; }
+
+.profile-person-leaving {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .profile-editor:not([hidden]) :is(.profile-editor-person, .profile-editor-edition, .profile-editor-close),
+  .profile-banner.is-photo-travelling ~ .settings-section {
+    animation: profile-content-appear 280ms ease-out 70ms backwards;
+  }
+  .profile-banner.is-photo-travelling .profile-heading {
+    animation: profile-content-appear 260ms ease-out 205ms backwards;
+  }
+
+  .profile-editor:not([hidden]) .profile-avatar-option {
+    animation: profile-row-appear 360ms cubic-bezier(.18,.65,.25,1) 95ms backwards;
+  }
+  .profile-editor:not([hidden]) .profile-avatar-option:nth-child(n + 4) { animation-delay: 185ms; }
+  .profile-editor:not([hidden]) .profile-avatar-option:nth-child(n + 7) { animation-delay: 275ms; }
+  .profile-editor:not([hidden]) .profile-editor-apply {
+    animation: profile-content-appear 260ms ease-out 275ms backwards;
+  }
+
+  @keyframes profile-content-appear { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes profile-row-appear {
+    from { opacity: 0; translate: 0 18px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}

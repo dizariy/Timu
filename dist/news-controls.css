@@ -3,7 +3,7 @@
 .filter-tools{display:flex;align-items:center;gap:12px;margin:8px 0 23px}
 .filter-tools button{border-radius:13px;background:#f0f0f0;color:#737373;font-size:12px;padding:9px 15px;box-shadow:var(--pressed);display:flex;gap:8px;align-items:center}
 .filter-tools button svg{width:15px;height:15px}
-.filter-tools button[aria-pressed=true]{color:#853aff}
+.filter-tools button[aria-pressed=true]{color:var(--active-purple)}
 .filter-tools .filter-summary{font-size:10px;color:#929292}
 .filter-heading{margin:7px 0 0}
 .filter-heading .eyebrow{font-size:9px;letter-spacing:1.8px;margin-bottom:5px;color:#909090}
@@ -17,14 +17,14 @@
 .filter-choice.positive{--indicator-off:#518200;--indicator-on:#b5ff45}
 .filter-choice.neutral{--indicator-off:#3b0b7b;--indicator-on:#8840ff}
 .filter-choice:hover{background:#fcfcfc;box-shadow:0 4px 14px #00000008}
-.filter-choice:has(input:focus-visible){outline:2px solid #853aff;outline-offset:4px}
+.filter-choice:has(input:focus-visible){outline:2px solid var(--active-purple);outline-offset:4px}
 .filter-choice .filter-checkbox{position:absolute;width:1px;height:1px;opacity:0;margin:0;padding:0;pointer-events:none}
 .filter-choice-copy{display:block;min-width:0;flex:1}
 .filter-choice strong{display:block;font-size:34px;font-weight:380;letter-spacing:-.6px;line-height:1.05}
 .filter-indicator{display:block;width:145px;max-width:75%;height:6px;margin-top:8px;border-radius:999px;background:var(--indicator-off);transition:background-color .5s ease}
 .filter-checkbox:checked~.filter-choice-copy .filter-indicator{background:var(--indicator-on)}
 .filter-check{display:grid;place-items:center;width:49px;height:49px;flex:0 0 49px;border-radius:50%;background:#c5c5c5;color:#929292;transition:background-color .4s ease,color .4s ease}
-.filter-checkbox:checked~.filter-check{background:#853aff;color:#fff}
+.filter-checkbox:checked~.filter-check{background:var(--active-purple);color:#fff}
 .filter-glyph{position:relative;display:block;width:24px;height:24px;transform-origin:50% 50%}
 .filter-bar{position:absolute;left:2px;top:10px;width:20px;height:4px;border-radius:3px;background:currentColor}
 .filter-bar-vertical{transform:rotate(90deg);transform-origin:50% 50%;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
@@ -89,7 +89,7 @@
 .filter-actions{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:stretch}
 .filter-actions button{border-radius:15px;padding:13px 18px;font-size:15px;box-shadow:var(--raised);min-width:0;min-height:54px}
 .filter-actions .clear-filters{
-  --reset-duration:.98s;
+  --reset-duration:1.36s;
   --reset-surface:#f1f1f1;
   position:relative;
   display:grid;
@@ -140,28 +140,29 @@
 /* The neutral cover contracts first. The purple layer contracts on exit. */
 .filter-actions .clear-filters.is-resetting::before{animation:filter-reset-fill var(--reset-duration) both}
 .filter-actions .clear-filters.is-resetting::after{animation:filter-reset-cover var(--reset-duration) both}
-.filter-actions .clear-filters.is-resetting .reset-glyph{animation:filter-reset-spin var(--reset-duration) cubic-bezier(.2,.72,.25,1) both}
+.filter-actions .clear-filters.is-resetting .reset-glyph{animation:filter-reset-spin var(--reset-duration) cubic-bezier(.32,0,.24,1) both}
 .filter-actions .clear-filters.is-resetting .reset-glyph-white{animation:filter-reset-glyph-white var(--reset-duration) both}
 .filter-actions .clear-filters.is-resetting .reset-glyph-cover{animation:filter-reset-glyph-cover var(--reset-duration) both}
 @keyframes filter-reset-fill{
-  0%,76%{opacity:1;clip-path:circle(74% at center)}
-  100%{opacity:1;clip-path:circle(0 at center)}
+  0%,50%{opacity:1;clip-path:circle(74% at center)}
+  69%,100%{opacity:1;clip-path:circle(0 at center)}
 }
 @keyframes filter-reset-cover{
   from{opacity:1;clip-path:circle(74% at center)}
-  26%,100%{opacity:1;clip-path:circle(0 at center)}
+  19%,100%{opacity:1;clip-path:circle(0 at center)}
 }
 @keyframes filter-reset-spin{
-  from{transform:rotate(0deg)}
-  76%,100%{transform:rotate(360deg)}
+  0%{transform:rotate(0deg)}
+  50%{transform:rotate(360deg)}
+  100%{transform:rotate(720deg)}
 }
 @keyframes filter-reset-glyph-white{
-  0%,84%{opacity:1;clip-path:circle(74% at center)}
-  100%{opacity:1;clip-path:circle(0 at center)}
+  0%,56%{opacity:1;clip-path:circle(74% at center)}
+  69%,100%{opacity:1;clip-path:circle(0 at center)}
 }
 @keyframes filter-reset-glyph-cover{
-  0%,12%{opacity:1;clip-path:circle(74% at center)}
-  28%,100%{opacity:1;clip-path:circle(0 at center)}
+  0%,9%{opacity:1;clip-path:circle(74% at center)}
+  21%,100%{opacity:1;clip-path:circle(0 at center)}
 }
 .filter-actions .apply{
   background:#f1f1f1;

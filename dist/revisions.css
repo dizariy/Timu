@@ -2,6 +2,25 @@
 :root{--link-purple:#8755bd;--active-purple:#8e4bd2}
 .section-title{align-items:center;margin-bottom:5px}
 #home-title{font-size:clamp(32px,4.5vw,42px);font-weight:750;letter-spacing:-1.4px;line-height:1.2}
+.section-descriptions {
+  display: grid;
+  max-width: 58ch;
+  margin: 5px 0 12px;
+  color: #626268;
+  font-size: clamp(13px, 1.4vw, 15px);
+  line-height: 1.5;
+}
+.section-descriptions > p { grid-area: 1 / 1; margin: 0; }
+/* Hidden descriptions still size this grid row at the user's current font size. */
+.section-descriptions > [aria-hidden="true"] { visibility: hidden; }
+/* Keep the scroll position even when the next panel only contains a loading message. */
+.section-content {
+  min-block-size: calc(100vh - 128px);
+  min-block-size: calc(100dvh - 128px);
+}
+@media (max-width: 380px) {
+  .filters button, .filters #catalog-open { padding-inline: 10px; }
+}
 .feed-section>.data-note{margin-top:7px;margin-bottom:22px;line-height:1.5;min-height:18px}
 .filters button.active,.filters button[aria-pressed=true]{color:var(--active-purple)}
 .status-dot.checking{background:var(--active-purple)}

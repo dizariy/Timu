@@ -82,6 +82,10 @@ The October backgrounds were retired on 2026-11-18. The six November photos were
 
 The home banner renders a continuous violet liquid field with a 30-second loop. The stationary grain uses hero-grain.png. The local fallback liquid-still.webp is a frame of the same field.
 
+The profile background is a high-resolution restoration of the user-supplied photograph. The two WebP sizes are 1860 × 846 and 900 × 409 px.
+
+Avatars 1–7 use the transparent artwork supplied for revision 9. Avatar 8 uses the supplied «Футуристический робот с неоновым визором.png», cropped to its visible bounds and encoded as a transparent 480 × 480 WebP.
+
 
 ## Expanded stock catalog — 2026-10-06
 
