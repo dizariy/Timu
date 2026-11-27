@@ -1,4 +1,5 @@
 import {parsePriceCSV, calculateMetrics, createDemoSeries, selectPeriod} from './analytics.js';
+import {loadStockHistory, stockHistory, supportsStockHistory} from './stock-history.js';
 import {INTRO_HOLD_MS, chooseGradientPhase, createLiquidBanner} from './hero-gradient.js';
 import {createCommodityPanel} from './commodities.js';
 import {renderPurchaseOffers} from './commodity-offers.js';
@@ -9,7 +10,8 @@ import {closeIcon,searchIcon,refreshIcon} from './ui-icons.js';
 import {createNewsTranslations,needsTranslation} from './news-translation-client.js';
 import {createCurrencyPanel} from './currency.js';
 import {CHART_PERIODS,buildDotChartModel,renderDotChart,bindDotChartInspection,bindChartPeriodWheel} from './dot-chart.js';
-import {animateCompanyChart} from './dot-chart-motion.js';
+import {animateDotChart} from './dot-chart-motion.js';
+import {updateRollingPercent} from './rolling-percent.js';
 import {installSoftScrollbars} from './soft-scrollbars.js';
 import {createScrollSearch} from './scroll-search.js';
 import {bindSettings} from './settings.js';
@@ -28,10 +30,9 @@ const save = (k,v) => {try{localStorage.setItem(k, JSON.stringify(v));return tru
 const state = {savedArticles:normalizeNews({news:read('timu.savedArticles',[])}),feedLimit:30,newsFilters:normalizeNewsFilters(read('timu.newsFilters',null)),news:[], companies:[], filter:'all', query:'', savedOnly:false, saved:new Set(read('timu.saved',[])), following:new Set(read('timu.following',['META','AAPL','NVDA','MSFT'])), imported:read('timu.histories',{}), period:'3M', symbol:null};
 const dateFormat = localizedDate({day:'numeric',month:'short',timeZone:'UTC'});
 const longDateFormat = localizedDate({day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const monthYearFormat = localizedDate({month:'short',year:'numeric',timeZone:'UTC'});
 const numberFormat = localizedNumber({maximumFractionDigits:2,minimumFractionDigits:2});
-const percentFormat = localizedNumber({style:'percent',maximumFractionDigits:2,minimumFractionDigits:2,signDisplay:'exceptZero',useGrouping:false});
 const fmtDate = (date,year=false) => (year?longDateFormat:dateFormat).format(new Date(newsDay(date)+'T12:00:00Z')).replace(' г.','');
-const percent = n => percentFormat.format(n).replace(/\s(?=%)/,'');
 const fixed = n => numberFormat.format(n);
 const companyKey = c => c.id || c.symbol;
 const company = key => state.companies.find(c=>companyKey(c)===key) || state.companies.find(c=>c.symbol===key) || {id:key,symbol:key,name:key,colors:null,logo:null};
@@ -92,13 +93,59 @@ const dialogScroll=dialog.querySelector('.dialog-scroll');
 dialogScroll.tabIndex=-1;
 dialogScroll.autofocus=true;
 const softScrollbars=installSoftScrollbars(dialog);
-function openDialog(html){dialogGeneration++;returnFocus=dialog.open?returnFocus:document.activeElement;$('#dialog-content').innerHTML=html;if(!dialog.open){dialog.showModal();document.body.classList.add('no-scroll')}dialogScroll.scrollTop=0;softScrollbars.refresh();dialogScroll.focus({preventScroll:true})}
-function closeDialog() {
+const premiumMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const premiumRest = {opacity: 1, translate: '0 0', scale: 1};
+const premiumOffset = {opacity: 0, translate: '0 12px', scale: .97};
+let premiumEnter, premiumExit;
+
+function openDialog(html, {premium = false} = {}) {
   dialogGeneration++;
+  returnFocus = dialog.open ? returnFocus : document.activeElement;
+  premiumEnter?.cancel();
+  premiumExit?.cancel();
+  premiumEnter = premiumExit = null;
+  dialog.classList.toggle('premium-dialog', premium);
+  dialog.classList.remove('premium-closing');
+  $('#dialog-content').innerHTML = html;
+  if (!dialog.open) {
+    dialog.showModal();
+    document.body.classList.add('no-scroll');
+  }
+  if (premium && !premiumMotion.matches) {
+    premiumEnter = dialog.animate([premiumOffset, premiumRest], {
+      duration: 280, easing: 'cubic-bezier(.22,.62,.25,1)'
+    });
+  }
+  dialogScroll.scrollTop = 0;
+  softScrollbars.refresh();
+  dialogScroll.focus({preventScroll:true});
+}
+
+function finishDialogClose() {
   dialog.close();
+  premiumEnter?.cancel();
+  premiumExit?.cancel();
+  premiumEnter = premiumExit = null;
+  dialog.classList.remove('premium-closing');
   document.body.classList.remove('no-scroll');
   if (catalogButton.getAttribute('aria-expanded') === 'true') showSectionSelection();
   returnFocus?.focus({preventScroll: true});
+}
+
+function closeDialog() {
+  if (!dialog.open || premiumExit) return;
+  dialogGeneration++;
+  if (!dialog.classList.contains('premium-dialog') || premiumMotion.matches) {
+    finishDialogClose();
+    return;
+  }
+  const {opacity, translate, scale} = getComputedStyle(dialog);
+  premiumEnter?.cancel();
+  dialog.classList.add('premium-closing');
+  premiumExit = dialog.animate([{opacity, translate, scale}, premiumOffset], {
+    duration: 210, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'forwards'
+  });
+  premiumExit.onfinish = finishDialogClose;
 }
 $('#dialog-close').addEventListener('click',closeDialog);dialog.addEventListener('cancel',event=>{event.preventDefault();closeDialog()});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog()}});
 function openNews(id){
@@ -127,13 +174,99 @@ function openNews(id){
   $('#translation-toggle').onclick=()=>{if(translated){showTranslated=!showTranslated;showLanguage()}else requestTranslation()};
   if(foreign&&!translated&&russianUI)requestTranslation();else if(translated)showLanguage();
 }
-function seriesFor(symbol){const imported=state.imported[symbol];return imported?.points?.length>=2?imported:{points:createDemoSeries(symbol),demo:true,adjusted:false}}
-function openCompany(symbol){state.symbol=symbol;state.period='3M';renderCompany()}
-function renderCompany(){const c=company(state.symbol),series=seriesFor(companyKey(c));const following=state.following.has(companyKey(c));const related=state.news.filter(n=>(n.companyId||n.symbol)===companyKey(c)||n.relatedCompanyIds?.includes(companyKey(c)));openDialog(`<div class="modal-company">${mini(c)}<div><h2 id="dialog-title">${escape(c.name)}</h2><p>${c.symbol} · ${escape(c.exchange||'NASDAQ')}</p></div><button class="round raised watch-button" id="follow-company" aria-label="${following?'Убрать из наблюдения':'Добавить в наблюдение'}" aria-pressed="${following}">${icons.bookmark}</button></div><div class="mode-tag">${series.demo?'Демонстрационный индекс · не биржевые котировки':'Ваш CSV · '+(series.adjusted?'скорректированное закрытие':'закрытие без поправки на сплиты и дивиденды')}<br><span>Период данных: ${fmtDate(series.points[0].date,true)} — ${fmtDate(series.points.at(-1).date,true)}</span></div><div id="chart-block"></div><div class="data-actions"><button class="small-button" id="import-csv">Загрузить историю CSV</button>${!series.demo?'<button class="small-button" id="reset-data">Убрать импорт</button>':''}<button class="small-button" id="explain-metrics">О расчётах</button><input type="file" class="file-input" id="csv-file" accept=".csv,text/csv" aria-label="Файл истории цен"></div><p class="import-help">CSV: date, adjusted_close (или close). Даты YYYY-MM-DD. Данные сохраняются только в этом браузере.</p><h3 class="modal-subtitle">Публикации компании <span class="muted">· ${related.length}</span></h3>${related.length?related.map(n=>`<button class="related-item" data-news="${n.id}"><span>${fmtDate(n.publishedAt,true)} · ${escape(n.category)}</span><strong>${escape(n.title)}</strong></button>`).join(''):'<p class="analytics-explainer">В текущей подборке нет публикаций этой компании.</p>'}`);renderChart();$('#follow-company').onclick=()=>{if(state.following.has(companyKey(c)))state.following.delete(companyKey(c));else state.following.add(companyKey(c));save('timu.following',[...state.following]);renderCompanies();$('#follow-company').setAttribute('aria-pressed',state.following.has(companyKey(c)));$('#follow-company').setAttribute('aria-label',state.following.has(companyKey(c))?'Убрать из наблюдения':'Добавить в наблюдение');toast(state.following.has(companyKey(c))?'Компания добавлена в наблюдение':'Компания убрана из наблюдения')};$('#import-csv').onclick=()=>$('#csv-file').click();$('#csv-file').onchange=importCSV;$('#reset-data')?.addEventListener('click',()=>{delete state.imported[companyKey(c)];save('timu.histories',state.imported);renderCompany();toast('Импорт удалён')});$('#explain-metrics').onclick=()=>showInfo('metrics')}
+function seriesFor(symbol) {
+  const imported = state.imported[symbol];
+  if (imported?.points?.length >= 2) return imported;
+  if (supportsStockHistory(symbol)) return stockHistory(symbol);
+  return {points:createDemoSeries(symbol), demo:true, adjusted:false};
+}
+
+function openCompany(symbol) {
+  state.symbol = companyKey(company(symbol));
+  state.period = '3M';
+  renderCompany();
+}
+
+function describeSeries(series) {
+  const label = series.demo
+    ? 'Демонстрационный индекс · не биржевые котировки'
+    : series.kind === 'stock-snapshot'
+      ? `<span>Исторические цены закрытия · USD</span> · <a class="inline-link" href="${series.sourceUrl}" target="_blank" rel="noopener noreferrer">BigCapital.org</a> · <a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br><span>Выборка из архива SEC с поправкой на сплиты. Есть пропуски торговых дней и задержка публикации.</span>`
+      : 'Ваш CSV · ' + (series.adjusted ? 'скорректированное закрытие' : 'закрытие без поправки на сплиты и дивиденды');
+  return `${label}<br><span>Период данных: ${fmtDate(series.points[0].date,true)} — ${fmtDate(series.points.at(-1).date,true)}</span>`;
+}
+
+function renderCompany() {
+  const c = company(state.symbol);
+  const symbol = companyKey(c);
+  const series = seriesFor(symbol);
+  const following = state.following.has(symbol);
+  const related = state.news.filter(n => (n.companyId || n.symbol) === symbol || n.relatedCompanyIds?.includes(symbol));
+  openDialog(`
+    <div class="modal-company">${mini(c)}<div><h2 id="dialog-title">${escape(c.name)}</h2><p>${escape(c.symbol)} · ${escape(c.exchange || 'NASDAQ')}</p></div>
+      <button class="round raised watch-button" id="follow-company" aria-label="${following ? 'Убрать из наблюдения' : 'Добавить в наблюдение'}" aria-pressed="${following}">${icons.bookmark}</button></div>
+    <div id="company-history-source" class="mode-tag">${series ? describeSeries(series) : 'Загружаем историю цен…'}</div>
+    <div id="chart-block"></div>
+    <div class="data-actions">
+      <button class="small-button" id="import-csv">Загрузить историю CSV</button>
+      ${state.imported[symbol]?.points?.length >= 2 ? '<button class="small-button" id="reset-data">Убрать импорт</button>' : ''}
+      <button class="small-button" id="explain-metrics">О расчётах</button>
+      <input type="file" class="file-input" id="csv-file" accept=".csv,text/csv" aria-label="Файл истории цен">
+    </div>
+    <p class="import-help">CSV: date, adjusted_close (или close). Даты YYYY-MM-DD. Данные сохраняются только в этом браузере.</p>
+    <h3 class="modal-subtitle">Публикации компании <span class="muted">· ${related.length}</span></h3>
+    ${related.length ? related.map(n => `<button class="related-item" data-news="${escape(n.id)}"><span>${fmtDate(n.publishedAt,true)} · ${escape(n.category)}</span><strong>${escape(n.title)}</strong></button>`).join('')
+      : '<p class="analytics-explainer">В текущей подборке нет публикаций этой компании.</p>'}
+  `);
+  if (series) renderChart();
+  else {
+    const generation = dialogGeneration;
+    const source = $('#company-history-source');
+    const chart = $('#chart-block');
+    const current = () => dialog.open && generation === dialogGeneration;
+    async function readHistory() {
+      source.textContent = 'Загружаем историю цен…';
+      try {
+        const history = await loadStockHistory(symbol);
+        if (!current()) return;
+        source.innerHTML = describeSeries(history);
+        chart.replaceChildren();
+        renderChart();
+      } catch {
+        if (!current()) return;
+        source.textContent = 'Не удалось загрузить историю цен.';
+        chart.innerHTML = '<button type="button" class="small-button" id="retry-history">Повторить</button>';
+        chart.querySelector('button').onclick = () => {
+          chart.replaceChildren();
+          readHistory();
+        };
+      }
+    }
+    readHistory();
+  }
+  $('#follow-company').onclick = () => {
+    const watch = $('#follow-company');
+    if (state.following.has(symbol)) state.following.delete(symbol);
+    else state.following.add(symbol);
+    save('timu.following',[...state.following]);
+    renderCompanies();
+    watch.setAttribute('aria-pressed',state.following.has(symbol));
+    watch.setAttribute('aria-label',state.following.has(symbol) ? 'Убрать из наблюдения' : 'Добавить в наблюдение');
+    toast(state.following.has(symbol) ? 'Компания добавлена в наблюдение' : 'Компания убрана из наблюдения');
+  };
+  $('#import-csv').onclick = () => $('#csv-file').click();
+  $('#csv-file').onchange = importCSV;
+  $('#reset-data')?.addEventListener('click', () => {
+    delete state.imported[symbol];
+    save('timu.histories',state.imported);
+    renderCompany();
+    toast('Импорт удалён');
+  });
+  $('#explain-metrics').onclick = () => showInfo('metrics');
+}
 const chartPeriodLabels = {'1M':'1М','3M':'3М','1Y':'1Г','ALL':'Всё'};
 const wheelPeriods = CHART_PERIODS.slice(0, 3);
 const wheelBoundCharts = new WeakSet();
-const returnTone = value => value > 0 ? 'positive' : value < 0 ? 'negative' : 'neutral';
 
 function renderChart() {
   const series = seriesFor(state.symbol);
@@ -145,9 +278,14 @@ function renderChart() {
   }
   const metrics = calculateMetrics(points);
   const last = points.at(-1);
-  const unit = series.demo ? 'п.' : 'ед.';
-  const description = series.demo ? 'Условный индекс, начало = 100' : 'Цена из вашего файла';
-  const countLabel = `${points.length} наблюдений · ${fmtDate(points[0].date)} — ${fmtDate(last.date)}`;
+  const unit = series.currency || (series.demo ? 'п.' : 'ед.');
+  const description = series.demo ? 'Условный индекс, начало = 100'
+    : series.kind === 'stock-snapshot' ? 'Закрытие с поправкой на сплиты' : 'Цена из вашего файла';
+  const first = points[0].date;
+  const yearsApart = Number(last.date.slice(0, 4)) - Number(first.slice(0, 4));
+  const chartDate = (date, full) => full || yearsApart < 2 ? fmtDate(date, full)
+    : monthYearFormat.format(new Date(date + 'T12:00:00Z')).replace(' г.', '');
+  const countLabel = `${points.length} наблюдений · ${fmtDate(first, yearsApart > 0)} — ${fmtDate(last.date, yearsApart > 0)}`;
   const model = buildDotChartModel(points);
   const block = $('#chart-block');
   const metricCards = [
@@ -157,16 +295,26 @@ function renderChart() {
   ];
   const explanation = series.demo
     ? 'Расчёты показаны на синтетическом ряду. Загрузите историю для анализа компании.'
-    : `Рост в ${(metrics.upShare * 100).toFixed(1).replace('.', ',')}% интервалов (${metrics.observations} изменений). Это историческая частота, а не вероятность роста завтра. Если в файле пропущены сессии, изменения относятся к соседним наблюдениям.`;
+    : `Рост в ${(metrics.upShare * 100).toFixed(1).replace('.', ',')}% интервалов (${metrics.observations} изменений). Это историческая частота, а не вероятность роста завтра. При пропуске торговых сессий изменения рассчитаны между соседними наблюдениями.`;
 
   // Keep the period controls mounted so the indicator can slide and focus survives.
   if (!block.hasChildNodes()) {
     block.innerHTML = `
-      <div data-chart-quote></div>
+      <div class="quote-row">
+        <div class="quote-main">
+          <strong><span data-chart-price></span><span class="quote-unit"></span></strong>
+          <span class="change"><span data-rolling-number></span><small>за период</small></span>
+        </div>
+        <small data-chart-description></small>
+      </div>
       <div class="periods chart-period-switch" role="group" aria-label="Период графика">
         ${CHART_PERIODS.map(period => `<button type="button" data-period="${period}">${chartPeriodLabels[period]}</button>`).join('')}
       </div>
-      <div data-chart-history></div>`;
+      <div data-chart-history></div>
+      <div class="metrics">${metricCards.map(([label]) =>
+        `<div class="metric"><span>${label}</span><strong><span data-rolling-number></span></strong></div>`,
+      ).join('')}</div>
+      <p class="analytics-explainer"></p>`;
     block.querySelector('.periods').addEventListener('click', event => {
       const button = event.target.closest('[data-period]');
       if (!button || state.period === button.dataset.period) return;
@@ -184,24 +332,20 @@ function renderChart() {
     button.classList.toggle('active', selected);
     button.setAttribute('aria-pressed', String(selected));
   }
-  block.querySelector('[data-chart-quote]').innerHTML = `
-    <div class="quote-row">
-      <div class="quote-main">
-        <strong>${fixed(last.close)}<span class="quote-unit"> ${unit}</span></strong>
-        <span class="change ${returnTone(metrics.totalReturn)}">${percent(metrics.totalReturn)} <small>за период</small></span>
-      </div>
-      <small>${description} · ${fmtDate(last.date)}</small>
-    </div>`;
+  block.querySelector('[data-chart-price]').textContent = fixed(last.close);
+  block.querySelector('.quote-unit').textContent = ' ' + unit;
+  block.querySelector('[data-chart-description]').textContent = `${description} · ${fmtDate(last.date)}`;
+  updateRollingPercent(block.querySelector('.quote-main .change'), metrics.totalReturn);
+  block.querySelectorAll('.metric strong').forEach((metric, index) => {
+    updateRollingPercent(metric, metricCards[index][1]);
+  });
+  block.querySelector('.analytics-explainer').textContent = explanation;
   block.querySelector('[data-chart-history]').innerHTML = `
-    <div class="chart-wrap">${renderDotChart(points, {formatDate: fmtDate, formatValue: fixed, model})}</div>
-    <div class="chart-tooltip" id="chart-tooltip">${countLabel}</div>
-    <div class="metrics">${metricCards.map(([label, value]) =>
-      `<div class="metric"><span>${label}</span><strong class="${returnTone(value)}">${percent(value)}</strong></div>`,
-    ).join('')}</div>
-    <p class="analytics-explainer">${explanation}</p>`;
+    <div class="chart-wrap">${renderDotChart(points, {formatDate: chartDate, formatValue: fixed, model})}</div>
+    <div class="chart-tooltip" id="chart-tooltip">${countLabel}</div>`;
 
   const svg = block.querySelector('#price-chart');
-  animateCompanyChart(block, svg, model);
+  animateDotChart(block, svg, model);
   const tooltip = block.querySelector('#chart-tooltip');
   bindDotChartInspection(svg, {
     points, model,
@@ -224,10 +368,48 @@ function renderChart() {
   }
 }
 async function importCSV(e){const targetSymbol=state.symbol;const file=e.target.files?.[0];if(!file)return;if(file.size>1500000){toast('Файл слишком большой. Максимум 1,5 МБ.');return}try{const parsed=parsePriceCSV(await file.text());if(parsed.points.length<2)throw Error('Для графика нужны минимум две даты.');state.imported[targetSymbol]={...parsed,name:file.name,demo:false};const persisted=save('timu.histories',state.imported);if(dialog.open&&state.symbol===targetSymbol)renderCompany();toast(persisted?'История загружена — статистика пересчитана':'История загружена на эту сессию; хранилище заполнено')}catch(error){toast(error.message||'Не удалось прочитать CSV')}}
-function showInfo(section='data'){openDialog(`<h2 id="dialog-title">${section==='metrics'?'Как читается история':'Данные в timu'}</h2><div class="info-prose"><p>Лента автоматически получает публикации из подключённых источников и сопоставляет их с каталогом США и Московской биржи. У каждой публикации есть дата и первоисточник. Полнота новостей по каждому эмитенту зависит от источников; при потере связи остаётся сохранённая лента.</p><h3>Котировки и графики</h3><p>Поток биржевых цен акций ещё не подключён. По умолчанию график компании — явно обозначенный демонстрационный индекс. Вы можете загрузить CSV с реальной историей для конкретной компании. Никакие ключи доступа не запрашиваются в браузере.</p><h3>Что мы рассчитываем</h3><p>Изменение за период: последняя цена / первая − 1. Просадка: самое большое падение от предыдущего максимума. Лучший и худший день: изменения между соседними строками. Доля растущих интервалов: число положительных изменений / число всех изменений.</p><p>Для сопоставимой истории выбирайте скорректированные цены: обычное закрытие может содержать скачки из-за дробления акций. Валюта и периодичность определяются вашим файлом.</p><h3>Вероятности и реакция на новости</h3><p>Частота роста в прошлом не равна вероятности роста завтра. Для оценки реакции на похожие события нужны размеченные даты публикаций, биржевой календарь, скорректированные цены и сравнение с индексом. Без этих данных timu не показывает прогноз.</p><p>Следующий этап — подключение поставщика истории акций и проверка модели на отдельном историческом периоде. Приоритет новости определяется по описанному событию. Оценка возможного влияния на цену показана отдельно.</p><h3>Визуальные материалы</h3><p>Брендовые знаки — библиотека <a href="https://github.com/simple-icons/simple-icons" target="_blank" rel="noopener">Simple Icons</a>. В ленте компании без логотипа обозначены названием и подписью timu.</p><button class="small-button" id="replay-intro">Повторить заставку</button></div>`);$('#replay-intro').onclick=()=>{closeDialog();window.scrollTo({top:0,behavior:'instant'});intro(true)}}
+function showInfo(section='data'){openDialog(`<h2 id="dialog-title">${section==='metrics'?'Как читается история':'Данные в timu'}</h2><div class="info-prose"><p>Лента автоматически получает публикации из подключённых источников и сопоставляет их с каталогом США и Московской биржи. У каждой публикации есть дата и первоисточник. Полнота новостей по каждому эмитенту зависит от источников; при потере связи остаётся сохранённая лента.</p><h3>Котировки и графики</h3><p>Для ряда крупных компаний США доступна многолетняя история закрытия с указанием источника. Для других бумаг доступен демонстрационный индекс. В карточку любой компании можно загрузить свой CSV.</p><h3>Что мы рассчитываем</h3><p>Изменение за период: последняя цена / первая − 1. Просадка: самое большое падение от предыдущего максимума. Лучшее и худшее изменение считаются между соседними наблюдениями. Доля растущих интервалов: число положительных изменений / число всех изменений.</p><p>Для сопоставимой истории выбирайте скорректированные цены: обычное закрытие может содержать скачки из-за дробления акций. Валюта и периодичность определяются вашим файлом.</p><h3>Вероятности и реакция на новости</h3><p>Частота роста в прошлом не равна вероятности роста завтра. Для оценки реакции на похожие события нужны размеченные даты публикаций, биржевой календарь, скорректированные цены и сравнение с индексом. Без этих данных timu не показывает прогноз.</p><p>Следующий этап — подключение поставщика истории акций и проверка модели на отдельном историческом периоде. Приоритет новости определяется по описанному событию. Оценка возможного влияния на цену показана отдельно.</p><h3>Визуальные материалы</h3><p>Брендовые знаки — библиотека <a href="https://github.com/simple-icons/simple-icons" target="_blank" rel="noopener">Simple Icons</a>. В ленте компании без логотипа обозначены названием и подписью timu.</p><button class="small-button" id="replay-intro">Повторить заставку</button></div>`);$('#replay-intro').onclick=()=>{closeDialog();window.scrollTo({top:0,behavior:'instant'});intro(true)}}
 const sectionSwitch = $('.filters');
 const sectionButtons = [...sectionSwitch.querySelectorAll('button')];
 const catalogButton = $('#catalog-open');
+const sectionIntroductions = [$$('.section-headings > h1'), $$('.section-descriptions > p')];
+let sectionIndex = 0;
+
+function showSectionIntroduction(nextIndex) {
+  if (nextIndex === sectionIndex) return;
+  const direction = Math.sign(nextIndex - sectionIndex);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const elements of sectionIntroductions) {
+    const outgoing = elements[sectionIndex];
+    const incoming = elements[nextIndex];
+    const previousStyle = getComputedStyle(outgoing);
+    const from = {translate: previousStyle.translate, opacity: previousStyle.opacity};
+    const incomingAnimation = incoming.getAnimations().length > 0;
+    const incomingStyle = getComputedStyle(incoming);
+    const enter = incomingAnimation
+      ? {translate: incomingStyle.translate, opacity: incomingStyle.opacity}
+      : {translate: `${direction * 30}px`, opacity: 0};
+    for (const element of elements) {
+      for (const animation of element.getAnimations()) animation.cancel();
+    }
+
+    outgoing.setAttribute('aria-hidden', 'true');
+    incoming.removeAttribute('aria-hidden');
+    if (outgoing.id === 'home-title') {
+      outgoing.removeAttribute('id');
+      incoming.id = 'home-title';
+    }
+    if (!reduced) {
+      const options = {duration: 360, easing: 'cubic-bezier(.24,.74,.26,1)'};
+      outgoing.animate([
+        {...from, visibility: 'visible'},
+        {translate: `${-direction * 30}px`, opacity: 0, visibility: 'visible'}
+      ], options);
+      incoming.animate([enter, {translate: '0px', opacity: 1}], options);
+    }
+  }
+  sectionIndex = nextIndex;
+}
 
 function showSectionSelection(catalogOpen = false) {
   const activeSection = sectionButtons.find(button => button.dataset.filter === state.filter);
@@ -238,32 +420,46 @@ function showSectionSelection(catalogOpen = false) {
     button.setAttribute('aria-pressed', String(button === selected));
   }
   catalogButton.setAttribute('aria-expanded', String(catalogOpen));
-  $('#home-title').textContent = activeSection.textContent;
-  for (const description of $$('.section-descriptions > p')) {
-    description.setAttribute('aria-hidden', String(description.dataset.section !== state.filter));
-  }
+  showSectionIntroduction(sectionButtons.indexOf(activeSection));
 }
 
 document.addEventListener('click',e=>{const c=e.target.closest('[data-company]'),n=e.target.closest('[data-news]'),s=e.target.closest('[data-save]'),f=e.target.closest('[data-filter]');if(c)openCompany(c.dataset.company);else if(n)openNews(n.dataset.news);else if(s){const id=s.dataset.save;state.saved.has(id)?state.saved.delete(id):state.saved.add(id);save('timu.saved',[...state.saved]);state.savedArticles=state.news.filter(n=>state.saved.has(n.id));save('timu.savedArticles',state.savedArticles);renderFeed();toast(state.saved.has(id)?'Сохранено':'Удалено из сохранённого')}else if(f){state.feedLimit=30;state.filter=f.dataset.filter;showSectionSelection();renderFeed()}else if(e.target.closest('[data-reset]')){state.query='';state.filter='all';state.savedOnly=false;state.feedLimit=30;state.newsFilters=defaultNewsFilters();save('timu.newsFilters',state.newsFilters);$('#search').value='';showSectionSelection();renderFeed()}});
 $('#saved-toggle').onclick=()=>{if(['commodities','currency'].includes(state.filter)){state.filter='all';state.savedOnly=true;showSectionSelection()}else state.savedOnly=!state.savedOnly;renderFeed()};
 let catalogPromise,fullCatalogLoaded=false,catalogQuery='',catalogMarket='all',catalogLimit=60;
 async function ensureCatalog(){if(fullCatalogLoaded)return;if(catalogPromise)return catalogPromise;catalogPromise=(async()=>{const r=await fetch('assets/companies.json');if(!r.ok)throw Error('Каталог пока недоступен');const data=await r.json();state.companies=Array.isArray(data)?data:data.companies;fullCatalogLoaded=true;renderCompanies();renderFeed()})();try{await catalogPromise}catch(error){catalogPromise=null;throw error}}
-async function openCatalog(){showSectionSelection(true);catalogQuery='';catalogMarket='all';catalogLimit=60;openDialog('<h2 id="dialog-title">Компании</h2><div class="loading-card">Загружаем каталог…</div>');const requestGeneration=dialogGeneration;try{await ensureCatalog();if(!dialog.open||requestGeneration!==dialogGeneration)return;$('#dialog-content').innerHTML=`<h2 id="dialog-title">Компании</h2><p class="catalog-caption">США и Московская биржа · ${state.companies.length.toLocaleString('ru-RU')} бумаг</p><div class="catalog-search-shell">${searchIcon}<input class="catalog-search" id="catalog-search" type="search" aria-label="Поиск в каталоге" placeholder="Название или тикер" autocomplete="off"><button class="close-control" id="catalog-clear" aria-label="Очистить поиск компаний" disabled>${closeIcon}</button></div><div class="catalog-markets"><button class="active" aria-pressed="true" data-market="all">Все</button><button aria-pressed="false" data-market="US">США</button><button aria-pressed="false" data-market="RU">Мосбиржа</button></div><p class="catalog-count" id="catalog-count"></p><div id="catalog-rows"></div><button id="catalog-more" class="small-button">Показать ещё</button>`;$('#catalog-search').oninput=e=>{catalogQuery=e.target.value.trim().toLocaleLowerCase('ru');catalogLimit=60;$('#catalog-clear').disabled=!e.target.value;renderCatalogRows()};$('#catalog-clear').onclick=()=>{$('#catalog-search').value='';catalogQuery='';catalogLimit=60;$('#catalog-clear').disabled=true;renderCatalogRows();$('#catalog-search').focus()};$$('[data-market]').forEach(b=>b.onclick=()=>{catalogMarket=b.dataset.market;catalogLimit=60;$$('[data-market]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});renderCatalogRows()});$('#catalog-more').onclick=()=>{catalogLimit+=60;renderCatalogRows()};renderCatalogRows()}catch(error){if(!dialog.open||requestGeneration!==dialogGeneration)return;$('#dialog-content').innerHTML='<h2 id="dialog-title">Каталог не загрузился</h2><p class="article-body">Проверьте соединение и попробуйте ещё раз.</p>'}}
+async function openCatalog(){showSectionSelection(true);catalogQuery='';catalogMarket='all';catalogLimit=60;openDialog('<h2 id="dialog-title">Компании</h2><div class="loading-card">Загружаем каталог…</div>');const requestGeneration=dialogGeneration;try{await ensureCatalog();if(!dialog.open||requestGeneration!==dialogGeneration)return;$('#dialog-content').innerHTML=`<h2 id="dialog-title">Компании</h2><p class="catalog-caption">США и Московская биржа · ${state.companies.length.toLocaleString('ru-RU')} бумаг</p><div class="catalog-search-shell">${searchIcon}<input class="catalog-search" id="catalog-search" type="search" aria-label="Поиск в каталоге" placeholder="Название или тикер" autocomplete="off"><button class="close-control" id="catalog-clear" aria-label="Очистить поиск компаний" disabled>${closeIcon}</button></div><div class="catalog-markets chart-period-switch" role="group" aria-label="Рынок"><button type="button" aria-pressed="true" data-market="all">Все</button><button type="button" aria-pressed="false" data-market="US">США</button><button type="button" aria-pressed="false" data-market="RU">Мосбиржа</button></div><p class="catalog-count" id="catalog-count"></p><div id="catalog-rows"></div><button id="catalog-more" class="small-button">Показать ещё</button>`;$('#catalog-search').oninput=e=>{catalogQuery=e.target.value.trim().toLocaleLowerCase('ru');catalogLimit=60;$('#catalog-clear').disabled=!e.target.value;renderCatalogRows()};$('#catalog-clear').onclick=()=>{$('#catalog-search').value='';catalogQuery='';catalogLimit=60;$('#catalog-clear').disabled=true;renderCatalogRows();$('#catalog-search').focus()};bindCatalogMarkets();$('#catalog-more').onclick=()=>{catalogLimit+=60;renderCatalogRows()};renderCatalogRows()}catch(error){if(!dialog.open||requestGeneration!==dialogGeneration)return;$('#dialog-content').innerHTML='<h2 id="dialog-title">Каталог не загрузился</h2><p class="article-body">Проверьте соединение и попробуйте ещё раз.</p>'}}
 function renderCatalogRows(){const list=state.companies.filter(c=>(catalogMarket==='all'||c.market===catalogMarket||(!c.market&&catalogMarket==='US'))&&(!catalogQuery||`${c.name} ${c.symbol} ${c.aliases||''}`.toLocaleLowerCase('ru').includes(catalogQuery)));$('#catalog-rows').innerHTML=list.slice(0,catalogLimit).map(row).join('')||'<div class="empty">Ничего не найдено</div>';$('#catalog-count').textContent=`Найдено ${list.length.toLocaleString('ru-RU')} · показано ${Math.min(list.length,catalogLimit)}`;$('#catalog-more').hidden=list.length<=catalogLimit}
+function bindCatalogMarkets() {
+  const switcher = $('.catalog-markets');
+  const buttons = [...switcher.querySelectorAll('button')];
+  switcher.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button || button.dataset.market === catalogMarket) return;
+    catalogMarket = button.dataset.market;
+    catalogLimit = 60;
+    switcher.style.setProperty('--period-index', buttons.indexOf(button));
+    for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
+    renderCatalogRows();
+  });
+}
 $('#all-companies').onclick=openCatalog;catalogButton.onclick=openCatalog;
 $('#nav-learning').addEventListener('click', () => {
   openDialog(`<div class="premium-preview">
     <div class="premium-heading">
-      <span class="premium-section"><img src="assets/learning.svg" alt="">Обучение</span>
-      <h2 id="dialog-title" translate="no">Timu Premium</h2>
+      <div class="premium-heading-copy">
+        <span class="premium-section"><img src="assets/learning.svg" alt="">Обучение</span>
+        <h2 id="dialog-title" translate="no">Timu Premium</h2>
+      </div>
     </div>
-    <p id="premium-note">Подписка на обучение ещё в разработке. Цены появятся, когда раздел будет готов.</p>
-    <fieldset class="premium-terms" aria-describedby="premium-note"><legend>Срок подписки</legend>
-      ${[3, 6, 12].map(months =>
-        `<label><input type="radio" name="premium-term" value="${months}" ${months === 3 ? 'checked' : ''}><span>${months} ${months === 3 ? 'месяца' : 'месяцев'}</span></label>`
-      ).join('')}
-    </fieldset>
-  </div>`);
+    <div class="premium-copy">
+      <p id="premium-note">Подписка на обучение ещё в разработке. Цены появятся, когда раздел будет готов.</p>
+      <fieldset class="premium-terms" aria-describedby="premium-note"><legend>Срок подписки</legend>
+        ${[3, 6, 12].map(months =>
+          `<label><input type="radio" name="premium-term" value="${months}" ${months === 3 ? 'checked' : ''}><span>${months} ${months === 3 ? 'месяца' : 'месяцев'}</span></label>`
+        ).join('')}
+      </fieldset>
+    </div>
+  </div>`, {premium:true});
 });
 const goTop=()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 $('#dialog-close').innerHTML=closeIcon;

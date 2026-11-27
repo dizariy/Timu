@@ -62,7 +62,7 @@
 
 .profile-editor-close {
   position: absolute;
-  top: 14px;
+  top: calc(14px + env(safe-area-inset-top, 0px));
   right: max(14px, env(safe-area-inset-right));
   display: grid;
   place-items: center;
@@ -173,8 +173,28 @@
 .profile-avatar-option:disabled { background: #e4e6ea; cursor: default; }
 .profile-avatar-option:focus-visible { outline-color: var(--active-purple); }
 
+@media (max-width: 860px) {
+  .app-shell:has(.is-profile-editing) { margin-top: 0; }
+  .profile-editor-hero { border-radius: 0; }
+}
+
+@media (display-mode: standalone) and (max-width: 860px) {
+  .app-shell:not(:has(.is-profile-editing)) {
+    margin-top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 31;
+    background: #292330;
+    pointer-events: none;
+  }
+  body:has(.is-profile-editing)::before { background: #1a142896; }
+}
+
 @media (max-width: 620px) {
-  .profile-editor-hero { border-radius: 28px 28px 0 0; }
   .profile-editor-hero .profile-photo { object-position: 40% 50%; }
   .profile-editor-options { width: min(100% - 36px, 310px); margin-top: 20px; }
 }
@@ -242,4 +262,9 @@
     from { opacity: 0; translate: 0 18px; }
     to { opacity: 1; translate: 0 0; }
   }
+}
+
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  /* The measured photo must not inherit movement from the settings view. */
+  .settings-view:not([hidden]) { animation-name: profile-content-appear; }
 }

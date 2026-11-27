@@ -7,6 +7,8 @@
   <link rel="icon" href="assets/timu-icon.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/timu-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="timu">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="enhancements.css">
@@ -52,7 +54,14 @@
     </div>
     <div class="body-grid">
       <section class="feed-section" aria-labelledby="home-title">
-        <div class="section-title"><h1 id="home-title">Новости</h1><button id="saved-toggle" class="round raised" aria-label="Показать сохранённые" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6.5 4.5h11v16L12 17l-5.5 3.5Z"/></svg></button></div>
+        <div class="section-title">
+          <div class="section-headings">
+            <h1 id="home-title" data-section="all">Новости</h1>
+            <h1 data-section="currency" aria-hidden="true">Валюта</h1>
+            <h1 data-section="commodities" aria-hidden="true">Сырьё</h1>
+          </div>
+          <button id="saved-toggle" class="round raised" aria-label="Показать сохранённые" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6.5 4.5h11v16L12 17l-5.5 3.5Z"/></svg></button>
+        </div>
         <div class="section-descriptions">
           <p id="news-description" data-section="all">События мировой экономики и новости компаний США и России, которые могут повлиять на стоимость акций.</p>
           <p data-section="currency" aria-hidden="true">Курсы наличного доллара и евро в Беларуси. Сравнивайте цены покупки и продажи в разных банках.</p>

@@ -57,7 +57,8 @@ export function buildDotChartModel(points) {
   }
   const low = points[lowIndex].close, high = points[highIndex].close;
   const pad = Math.max((high - low) * .15, Math.abs(high) * .005, .01);
-  const min = low - pad, max = high + pad;
+  const min = low >= 0 ? Math.max(0, low - pad) : low - pad;
+  const max = high + pad;
   const indices = sampledIndices(points.length, lowIndex, highIndex);
   const rowForValue = value => clamp(Math.round((value - min) / (max - min) * (ROWS - 1)), 0, ROWS - 1);
   const topRow = Math.max(1, rowForValue(high));

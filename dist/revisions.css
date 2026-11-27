@@ -1,17 +1,26 @@
 /* Refinements from the supplied revision document. */
 :root{--link-purple:#8755bd;--active-purple:#8e4bd2}
 .section-title{align-items:center;margin-bottom:5px}
-#home-title{font-size:clamp(32px,4.5vw,42px);font-weight:750;letter-spacing:-1.4px;line-height:1.2}
+.section-headings h1{font-size:clamp(32px,4.5vw,42px);font-weight:750;letter-spacing:-1.4px;line-height:1.2}
+.section-headings,
 .section-descriptions {
   display: grid;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
+.section-headings { flex: 1; }
+.section-descriptions {
   max-width: 58ch;
   margin: 5px 0 12px;
   color: #626268;
   font-size: clamp(13px, 1.4vw, 15px);
   line-height: 1.5;
 }
+.section-headings > h1,
 .section-descriptions > p { grid-area: 1 / 1; margin: 0; }
-/* Hidden descriptions still size this grid row at the user's current font size. */
+/* Size the rows equally across tabs, including when descriptions wrap. */
+.section-headings > [aria-hidden="true"],
 .section-descriptions > [aria-hidden="true"] { visibility: hidden; }
 /* Keep the scroll position even when the next panel only contains a loading message. */
 .section-content {
@@ -65,5 +74,5 @@ dialog{scrollbar-gutter:stable;scroll-padding-top:65px}
 .translation-tools>span{min-width:0}.translation-tools button{flex:none;padding:8px 11px;border-radius:10px;color:var(--link-purple);box-shadow:var(--raised);font-size:10px}
 .translation-tools button:disabled{opacity:.55;cursor:wait}
 .article-body{white-space:pre-line}
-@media(max-width:860px){#home-title{font-size:33px;letter-spacing:-1.15px}.feed-section>.data-note{margin-bottom:18px;font-size:10px}.catalog-search-shell{min-height:54px;padding-left:16px;border-radius:23px}.results-header .refresh-control{width:33px;height:33px;padding:7px}.results-header{margin-bottom:14px}}
+@media(max-width:860px){.section-headings h1{font-size:33px;letter-spacing:-1.15px}.feed-section>.data-note{margin-bottom:18px;font-size:10px}.catalog-search-shell{min-height:54px;padding-left:16px;border-radius:23px}.results-header .refresh-control{width:33px;height:33px;padding:7px}.results-header{margin-bottom:14px}}
 @media(prefers-reduced-motion:reduce){.refresh-control[aria-busy=true] svg{animation:none}.inline-link,.text-button,.primary-link{transition:none}}

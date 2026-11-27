@@ -14,13 +14,24 @@
 .quote-row .change small{display:inline;margin:0;font-weight:400;color:inherit}
 .quote-row .change.positive,.metric .positive{color:#247443}
 .quote-row .change.negative,.metric .negative{color:#a7313b}
+[data-rolling-number] {
+  display: inline-grid;
+  overflow: hidden;
+  vertical-align: bottom;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-rolling-number] > span { grid-area: 1 / 1; text-align: end; }
+[data-rolling-number] > .positive { color: #247443; }
+[data-rolling-number] > .negative { color: #a7313b; }
+[data-rolling-number] > .neutral { color: var(--ink); }
 
 .chart-period-switch,
 .filters {
   --period-gap: 5px;
   --period-inset: 4px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--period-items, 4), minmax(0, 1fr));
   gap: var(--period-gap);
   padding: var(--period-inset);
   position: relative;
@@ -34,7 +45,7 @@
   position: absolute;
   inset-block: var(--period-inset);
   inset-inline-start: var(--period-inset);
-  width: calc((100% - 2 * var(--period-inset) - 3 * var(--period-gap)) / 4);
+  width: calc((100% - 2 * var(--period-inset) - (var(--period-items, 4) - 1) * var(--period-gap)) / var(--period-items, 4));
   border-radius: 9px;
   background: #fafafa;
   box-shadow: 2px 2px 5px #c0c0c05c;
@@ -63,6 +74,15 @@
   background: #ededed;
   box-shadow: var(--pressed);
 }
+
+.catalog-markets.chart-period-switch {
+  --period-items: 3;
+  width: min(100%, 22rem);
+  border-radius: 13px;
+  background: #ededed;
+  box-shadow: var(--pressed);
+}
+.catalog-markets.chart-period-switch > button { padding: 8px 3px; border-radius: 9px; }
 
 .filters > button, .filters #catalog-open {
   min-width: 0;

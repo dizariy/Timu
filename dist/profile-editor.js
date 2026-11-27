@@ -114,7 +114,13 @@ function createProfileMotion(banner, editorHero) {
   }
 
   reducedMotion.addEventListener('change', clear);
-  window.addEventListener('resize', clear);
+  let viewportWidth = window.innerWidth;
+  window.addEventListener('resize', () => {
+    // Mobile browser controls can change the viewport height mid-transition.
+    if (viewportWidth === window.innerWidth) return;
+    viewportWidth = window.innerWidth;
+    clear();
+  });
   return {capture, copyPerson, move, clear};
 }
 

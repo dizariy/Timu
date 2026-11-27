@@ -3,7 +3,9 @@ import {refreshFeedback} from './refresh-feedback.js';
 import {COMMODITIES, COMMODITY_SNAPSHOT, fetchCommodity} from './commodity-source.js';
 import {MONTHLY_COMMODITIES} from './commodity-monthly.js';
 import {CHART_PERIODS, buildDotChartModel, renderDotChart, bindDotChartInspection, bindChartPeriodWheel} from './dot-chart.js';
+import {animateDotChart} from './dot-chart-motion.js';
 import {localizedDate, localizedNumber, translate} from './i18n.js';
+import {updateRollingPercent} from './rolling-percent.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const numbers = localizedNumber({minimumFractionDigits:2,maximumFractionDigits:2});
@@ -121,7 +123,10 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
       <div data-resource-chart-area>
         <div class="resource-chart-wrap chart-wrap" data-resource-chart></div>
         <div class="resource-chart-readout" id="chart-tooltip" data-chart-readout></div>
-        <div class="resource-chart-summary" data-resource-summary></div>
+        <div class="resource-chart-summary">
+          <span data-resource-count></span>
+          <strong data-resource-change hidden><span data-rolling-number></span><small>между первой и последней точками</small></strong>
+        </div>
       </div>
       <div data-purchase-offers></div>
       <div class="resource-method" data-resource-method></div>
@@ -160,7 +165,7 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
     },{canHandle:()=>chartArea.dataset.hasHistory==='true'});
   }
 
-  function renderResourceChart(detail,view){
+  function renderResourceChart(detail, view, marketChanged) {
     const history=view?.history||[];
     const points=selectedPoints(history,detailPeriod).map(point=>({date:point.date,close:point.price}));
     const last=points.at(-1);
@@ -182,8 +187,9 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
     readout.hidden=!last;
     readout.textContent=last?describe(last):'';
 
-    if(model){
-      const svg=chart.querySelector('.dot-price-chart');
+    const svg=chart.querySelector('.dot-price-chart');
+    animateDotChart(chart, svg, model, {continueFromPrevious: !marketChanged});
+    if(svg){
       bindDotChartInspection(svg,{
         points,model,
         onInspect:point=>{readout.textContent=describe(point);},
@@ -193,8 +199,9 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
     }
 
     const change=points.length>1?last.close/points[0].close-1:null;
-    const summary=detail.querySelector('[data-resource-summary]');
-    summary.innerHTML=`<span>Наблюдений: ${points.length}${points.length===1?' · для изменения нужны две даты':''}</span>${change!==null?`<strong class="${change>0?'positive':change<0?'negative':''}">${change>0?'+':''}${(change*100).toFixed(2).replace('.',',')}% <small>между первой и последней точками</small></strong>`:''}`;
+    detail.querySelector('[data-resource-count]').textContent =
+      `Наблюдений: ${points.length}${points.length===1?' · для изменения нужны две даты':''}`;
+    updateRollingPercent(detail.querySelector('[data-resource-change]'), change, {animate: !marketChanged});
   }
 
   function renderDetail(firstOpen=false){
@@ -229,7 +236,7 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
     detail.querySelector('[data-resource-quote]').innerHTML=view
       ? `<div class="resource-detail-quote"><strong>${Number.isFinite(view.price)?numbers.format(view.price):'—'}<small>${escape(view.currency)} / ${escape(view.unit||'ед.')}</small></strong><span>${escape(date(view.updatedAt))}</span></div>`
       : '<p class="resource-unavailable">Данные для этого региона пока не получены.</p>';
-    renderResourceChart(detail,view);
+    renderResourceChart(detail,view,marketChanged);
 
     if(marketChanged){
       const host=document.createElement('div');

@@ -30,10 +30,14 @@ function planColumns(previous, next) {
 
 // Keep the final SVG for axes, inspection and accessibility. Only the moving
 // dots use the temporary canvas, at the same geometry and display density.
-export function animateCompanyChart(block, svg, model) {
+export function animateDotChart(block, svg, model, {continueFromPrevious = true} = {}) {
   const last = transitions.get(block);
-  const previous = last?.visible || [];
+  const previous = continueFromPrevious ? last?.visible || [] : [];
   last?.finish?.();
+  if (!svg || !model) {
+    transitions.delete(block);
+    return;
+  }
   const next = model.columns.map(column => ({
     date: Date.parse(column.date), x: column.x, level: column.dots.length - 1, alpha: 1,
   }));

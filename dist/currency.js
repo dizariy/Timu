@@ -91,6 +91,8 @@ function bestCard(code,offers,forecast){
 
 export function createCurrencyPanel(root,{onStatus=()=>{}}={}){
   let active=false,busy=false,data=null,query='',expanded=false,limit=40,timer=null,controller=null,generation=0,lastSuccess=0,notice='',cached=false,pending=null,recent=false;
+  let serverAvailable = true;
+  let snapshotLoaded = false;
   try{const stored=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(stored){data=normalizeCurrencyData(stored);cached=true}}catch{}
   function report(){onStatus({loading:busy,checkedAt:data?.checkedAt||null,snapshot:cached,unavailable:Boolean(notice)&&!data?.offers.length,partial:Boolean(notice)||Boolean(data?.stale)||data?.status==='partial',stale:cached||Boolean(data?.stale),recent});}
   function selection(){
@@ -108,22 +110,66 @@ export function createCurrencyPanel(root,{onStatus=()=>{}}={}){
     root.innerHTML=`<div class="currency-heading"><h2>Курсы банков</h2><button type="button" class="refresh-control" data-currency-action="refresh" aria-label="Обновить курсы валют" aria-busy="${busy}" aria-disabled="${busy}">${refreshIcon}</button></div>${hasData?`<p class="currency-caption">${query.trim()?'Лучшие среди найденных предложений':'Лучшие из полученных предложений'} · BYN за единицу валюты</p>`:''}${notice||cached||data?.stale?`<p class="currency-notice" role="status">${escape(notice||(cached?'Показаны сохранённые курсы. Проверяем обновления…':'Источник вернул сохранённые курсы.'))}</p>`:''}${hasData?`${offers.length?`<div class="currency-cards">${codes.map(code=>bestCard(code,offers,data.forecasts[code])).join('')}</div><button class="currency-expand" type="button" data-currency-action="expand" aria-expanded="${expanded}" aria-controls="currency-bank-list"><span>${expanded?'Скрыть банки':'Все банки'}</span><span class="currency-bank-count">${banks.size}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><div id="currency-bank-list" class="currency-bank-list" ${expanded?'':'hidden'}><p class="currency-list-caption">${'Лучшие курсы каждого банка'} · ${banks.size}</p>${expanded?groupCurrencyBanks(offers).slice(0,limit).map(bank=>bankRow(bank,codes)).join(''):''}${expanded&&banks.size>limit?'<button type="button" class="small-button currency-more" data-currency-action="more">Показать ещё</button>':''}</div>`:'<div class="currency-empty"><strong>Банки не найдены</strong><p>Попробуйте название банка, город, USD или EUR.</p></div>'}<p class="currency-coverage">${escape(data.coverage.label)}${data.coverage.complete?'':' · список ограничен данными источника'}</p><p class="currency-source">${sourceURL?`<a href="${escape(sourceURL)}" target="_blank" rel="noopener noreferrer">${escape(data.source.name)}</a>`:escape(data.source.name)}<span>Курс зависит от отделения и может измениться до обмена.</span></p>`:`<div class="currency-empty" role="status"><strong>${busy?'Получаем курсы банков…':'Курсы пока недоступны'}</strong><p>${busy?'USD и EUR появятся после ответа источника.':'Сейчас не удалось получить предложения банков. Попробуйте обновить данные.'}</p>${busy?'':'<button type="button" class="small-button" data-currency-action="refresh">Повторить</button>'}</div>`}`;
     if(focused)root.querySelector(`[data-currency-action="${focused}"]`)?.focus({preventScroll:true});
   }
-  function schedule(){clearTimeout(timer);if(active&&!document.hidden)timer=setTimeout(()=>refresh(),REFRESH_MS)}
+  function schedule(){clearTimeout(timer);if(active&&!document.hidden&&serverAvailable)timer=setTimeout(()=>refresh(),REFRESH_MS)}
   function cancel(){clearTimeout(timer);generation++;controller?.abort();controller=null;busy=false;pending=null;}
   async function refresh(manual=false){
     if(!active||document.hidden)return;if(busy)return pending;
     const feedback=refreshFeedback(manual);
     clearTimeout(timer);const request=++generation;controller=new AbortController();const requestController=controller,signal=requestController.signal;busy=true;notice='';recent=false;render();
     const timeout=setTimeout(()=>requestController.abort(),45000);
+    const snapshot = !snapshotLoaded || manual ? fetch('data/currency-cache.json', {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]), cache:'no-cache'
+    }).then(response => response.ok ? response.json() : null).then(raw => {
+      if (!raw || request !== generation || signal.aborted) return;
+      const saved = normalizeCurrencyData(raw);
+      if (!saved.offers.length) return;
+      snapshotLoaded = true;
+      if (!data?.offers.length || !data.checkedAt || Date.parse(saved.checkedAt) > Date.parse(data.checkedAt)) {
+        data = saved;
+        cached = true;
+        render();
+      }
+    }).catch(() => {}) : Promise.resolve();
     pending=(async()=>{
       try{
-        const response=await fetch(manual?'/api/currency?force=1':'/api/currency',{signal,headers:{Accept:'application/json'},cache:'no-store'});
+        const response = serverAvailable ? await fetch(manual ? 'api/currency?force=1' : 'api/currency', {
+          signal, headers:{Accept:'application/json'}, cache:'no-store'
+        }) : null;
+        if (request !== generation || signal.aborted) return;
+        if (!response || [404,405,501].includes(response.status) ||
+            (response.ok && response.headers.get('content-type')?.includes('text/html'))) {
+          serverAvailable = false;
+          await snapshot;
+          if (request !== generation || signal.aborted) return;
+          if (!data?.offers.length) throw Error('Курсы пока недоступны');
+          notice = 'Показан снимок банковских курсов. Дата проверки указана над вкладками.';
+          return;
+        }
         if(!response.ok)throw Error('Курсы пока недоступны');
         const next=normalizeCurrencyData(await response.json());
         if(request!==generation||signal.aborted)return;
         recent=Boolean(manual&&next.checkedAt&&next.checkedAt===data?.checkedAt);
-        if(!next.offers.length){if(data?.offers.length){cached=true;notice='Источник пока не вернул предложения. Показаны последние сохранённые курсы.'}else{data=next;notice='Источник пока не вернул предложения банков.'}}else{data=next;cached=false;lastSuccess=Date.now();if(data.stale)notice='Источник недоступен. Показаны сохранённые курсы.';try{localStorage.setItem(CACHE_KEY,JSON.stringify(data))}catch{}}
-      }catch(error){if(request!==generation)return;notice=data?.offers.length?'Не удалось обновить курсы. Показаны сохранённые данные.':'Не удалось связаться с источником курсов.';cached=Boolean(data?.offers.length)}
+        if (!next.offers.length) {
+          await snapshot;
+          if (request !== generation || signal.aborted) return;
+          if (data?.offers.length) {
+            cached = true;
+            notice = 'Источник пока не вернул предложения. Показаны последние сохранённые курсы.';
+          } else {
+            data = next;
+            notice = 'Источник пока не вернул предложения банков.';
+          }
+        } else if (data?.offers.length && data.checkedAt && (!next.checkedAt || Date.parse(data.checkedAt) > Date.parse(next.checkedAt))) {
+          cached = true;
+          notice = 'Показаны более свежие сохранённые курсы.';
+        } else {
+          data = next;
+          cached = false;
+          lastSuccess = Date.now();
+          if (data.stale) notice = 'Источник недоступен. Показаны сохранённые курсы.';
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch {}
+        }
+      }catch(error){await snapshot;if(request!==generation)return;notice=data?.offers.length?'Не удалось обновить курсы. Показаны сохранённые данные.':'Не удалось связаться с источником курсов.';cached=Boolean(data?.offers.length)}
       finally{clearTimeout(timeout);await feedback();if(request===generation){busy=false;controller=null;pending=null;if(active)render();schedule()}}
     })();
     return pending;

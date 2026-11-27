@@ -1,20 +1,103 @@
-.premium-heading {
-  padding: clamp(21px, 5vw, 32px);
-  border-radius: 23px;
-  color: #fff;
-  background: radial-gradient(ellipse at 100% 0%, #b78bed65, transparent 65%),
-    linear-gradient(120deg, #322047, #52357b 75%, #67468d);
+#detail-dialog.premium-dialog {
+  inset: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #fff;
+  border-radius: 31px;
+  background: #f3f2f4;
+  box-shadow: 0 24px 80px #1e12274d;
 }
-.premium-section { display: flex; align-items: center; gap: 9px; font-size: 14px; color: #f0e2ff; }
-.premium-section img { width: 19px; height: 19px; filter: brightness(0) invert(1); }
+
+#detail-dialog.premium-dialog[open] { animation: none; }
+.premium-dialog::backdrop {
+  background-color: #21192c78;
+  backdrop-filter: blur(6px);
+  transition: background-color 200ms ease, backdrop-filter 200ms ease;
+}
+.premium-dialog.premium-closing::backdrop {
+  background-color: transparent;
+  backdrop-filter: blur(0);
+}
+@starting-style {
+  .premium-dialog[open]::backdrop { background-color: transparent; backdrop-filter: blur(0); }
+}
+
+.premium-dialog .dialog-scroll {
+  max-height: min(calc(100dvh - 26px), calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2px));
+  padding: 6px;
+  scroll-padding-top: 52px;
+}
+.premium-dialog .dialog-top {
+  align-items: flex-start;
+  height: 0;
+  margin: 0;
+  padding: 0;
+}
+.premium-dialog .dialog-top::before, .premium-dialog .drag-handle { display: none; }
+.premium-dialog .dialog-top .round {
+  width: 34px;
+  height: 34px;
+  margin: 12px 12px 0 0;
+  background: #f4eff9;
+  color: #382550;
+  box-shadow: none;
+}
+.premium-dialog .dialog-top .round:hover { background: white; }
+.premium-dialog .dialog-top .round:focus-visible { outline-color: #f3e7ff; }
+
+.premium-heading {
+  position: relative;
+  display: grid;
+  align-content: end;
+  min-height: clamp(154px, 32dvh, 239px);
+  padding: 7px;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 25px;
+  color: #fff;
+  background: radial-gradient(ellipse at 96% 0%, #ac85d02d, transparent 70%),
+    linear-gradient(127deg, #312047, #523771 55%, #78539a);
+}
+.premium-heading::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('assets/hero-grain.png') repeat;
+  mix-blend-mode: soft-light;
+  opacity: .20;
+}
+.premium-heading-copy {
+  padding: clamp(13px, 4vw, 22px);
+  border: 1px solid #fff2;
+  border-radius: 19px;
+  background: linear-gradient(130deg, #2317333f, #a274bd13);
+}
+.premium-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #f3e9fc;
+}
+.premium-section img { width: 17px; height: 17px; filter: brightness(0) invert(1); }
 .premium-heading #dialog-title {
-  margin: 28px 0 0;
-  font-size: clamp(30px, 7vw, 44px);
-  line-height: 1.1;
+  margin: 18px 0 0;
+  font-size: clamp(28px, 7vw, 38px);
+  line-height: 1.08;
   letter-spacing: -.04em;
   color: #fff;
 }
-.premium-preview > p { margin: 20px 0; max-width: 52ch; color: var(--card-muted-ink); }
+.premium-copy {
+  padding: clamp(22px, 6vw, 38px) clamp(9px, 3.2vw, 18px) clamp(25px, 6.5vw, 45px);
+}
+.premium-copy > p {
+  margin: 0 0 21px;
+  color: var(--card-muted-ink);
+  line-height: 1.55;
+}
 .premium-terms {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -22,11 +105,11 @@
   min-width: 0;
   padding: 0;
   border: 0;
-  margin: 0 0 8px;
+  margin: 0;
 }
 .premium-terms legend { padding: 0; margin-bottom: 10px; font-weight: 600; }
 .premium-terms label { position: relative; cursor: pointer; }
-.premium-terms input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.premium-terms input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .premium-terms span {
   display: grid;
   min-height: 45px;
@@ -34,7 +117,14 @@
   border-radius: 13px;
   border: 1px solid #dedbe3;
   background: #f8f7f9;
-  font-size: clamp(12px, 3vw, 14px);
+  padding: 4px;
+  font-size: clamp(11px, 3vw, 13px);
+  text-align: center;
+  transition: color 200ms ease, border-color 200ms ease, background-color 200ms ease;
 }
 .premium-terms input:checked + span { background: #ede5f8; border-color: #ab8dcb; color: #53258d; }
 .premium-terms input:focus-visible + span { outline: 2px solid var(--active-purple); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .premium-dialog::backdrop, .premium-terms span { transition: none; }
+}
