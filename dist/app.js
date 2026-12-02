@@ -14,6 +14,7 @@ import {animateDotChart} from './dot-chart-motion.js';
 import {updateRollingPercent} from './rolling-percent.js';
 import {installSoftScrollbars} from './soft-scrollbars.js';
 import {createScrollSearch} from './scroll-search.js';
+import {createFeedMotion} from './feed-motion.js';
 import {bindSettings} from './settings.js';
 import {getLanguage, initLanguage, localizedDate, localizedNumber} from './i18n.js';
 import {NEWS_PRIORITY_LABELS} from './news-priority.js';
@@ -38,7 +39,7 @@ const companyKey = c => c.id || c.symbol;
 const company = key => state.companies.find(c=>companyKey(c)===key) || state.companies.find(c=>c.symbol===key) || {id:key,symbol:key,name:key,colors:null,logo:null};
 const unavailableMarks = new Set();
 const hasBrand = c => Boolean(c.logo && !unavailableMarks.has(c.logo) && Array.isArray(c.colors) && c.colors.length===2);
-const color = c => {const colors=hasBrand(c)?c.colors:['#8b3dff','#04002b'];return `--c1:${colors[0]};--c2:${colors[1]}`};
+const color = c => {const colors=hasBrand(c)?c.colors:['var(--timu-violet-bright)','var(--timu-violet-deep)'];return `--c1:${colors[0]};--c2:${colors[1]}`};
 function logo(c){return hasBrand(c) ? `<img src="${escape(c.logo)}" alt="" loading="lazy" width="62" height="62">` : '<svg class="fallback-logo" viewBox="0 0 358 187" aria-hidden="true"><rect width="358" height="187" fill="currentColor" mask="url(#timu-mask)"/></svg>'}
 function mini(c){return `<span class="company-mini ${hasBrand(c)?'':'missing-brand'}" style="${color(c)}">${logo(c)}</span>`}
 function row(c){return `<button class="company-row" data-company="${escape(companyKey(c))}" aria-label="Открыть ${escape(c.name)}">${mini(c)}<span><strong>${escape(c.name)}</strong><small>${escape(c.symbol)} · ${c.exchange||'NASDAQ'}</small></span></button>`}
@@ -64,18 +65,20 @@ function card(n) {
   </article>`;
 }
 const commodityPanel=createCommodityPanel($('#commodities'),{
+  externalControls: true,
   openDialog,
   getDialogContent:()=>$('#dialog-content'),
   renderPurchaseOffers,
-  onStatus:status=>{lastCommodityStatus=status;renderDataStatus()},
+  onStatus:status=>{lastCommodityStatus=status;renderDataStatus('commodities')},
 });
-const currencyPanel=createCurrencyPanel($('#currency'),{onStatus:status=>{lastCurrencyStatus=status;renderDataStatus()}});
+const currencyPanel=createCurrencyPanel($('#currency'),{
+  externalControls: true,
+  onStatus:status=>{lastCurrencyStatus=status;renderDataStatus('currency')},
+});
 function renderFeed(){
   const commodity=state.filter==='commodities',currency=state.filter==='currency',market=commodity||currency;
-  $('#feed').hidden=market;$('.results-header').hidden=market;$('#company-results').hidden=market;$('.feed-section>.data-note').hidden=false;$('#filter-tools').hidden=market;
   commodityPanel.setActive(commodity);commodityPanel.setQuery(state.query);currencyPanel.setActive(currency);currencyPanel.setQuery(state.query);renderDataStatus();
   const searchLabel=currency?'Найти банк или город':commodity?'Найти металл или сырьё':'Найти компанию или событие';$('#search').placeholder=searchLabel;$('#search').setAttribute('aria-label',searchLabel);
-  $('#feed-more').hidden=true;
   if(market)return;
   const q=state.query.toLocaleLowerCase('ru');
   const list=state.news.filter(n=>(state.filter==='all'||n.category===state.filter||n.priority===state.filter)&&(!state.savedOnly||state.saved.has(n.id))&&matchesNewsFilters(n,state.newsFilters)&&(!q||`${n.title} ${n.summary} ${translations.peek(n)?.title||''} ${translations.peek(n)?.summary||''} ${n.company} ${n.symbol}`.toLocaleLowerCase('ru').includes(q)));
@@ -83,7 +86,7 @@ function renderFeed(){
   $('#result-label').textContent=`${state.savedOnly?'Сохранённое':'События компаний'} · ${list.length}`;
   $('#feed-more').hidden=list.length<=state.feedLimit;
   $('#company-results').innerHTML=q?state.companies.filter(c=>`${c.name} ${c.symbol} ${c.aliases||''}`.toLocaleLowerCase('ru').includes(q)).slice(0,5).map(row).join(''):'';
-  $('#saved-toggle').setAttribute('aria-pressed',state.savedOnly);$('#saved-toggle').style.color=state.savedOnly?'#8460c5':'';
+  $('#saved-toggle').setAttribute('aria-pressed',state.savedOnly);$('#saved-toggle').style.color=state.savedOnly?'var(--active-purple)':'';
   const count=activeFilterCount(state.newsFilters);$('#news-filter-label').textContent=count?`Фильтр · ${count}`:'Фильтр';$('#news-filter').setAttribute('aria-pressed',count>0);$('#filter-summary').textContent=count?'Условия применены':'';
 }
 function renderCompanies(){const list=state.companies.filter(c=>state.following.has(companyKey(c)));$('#company-list').innerHTML=(list.length?list:state.companies.slice(0,4)).slice(0,6).map(row).join('')}
@@ -291,7 +294,6 @@ function renderChart() {
   const metricCards = [
     ['Лучшее изменение', metrics.bestDay],
     ['Худшее изменение', metrics.worstDay],
-    ['Макс. просадка', metrics.maxDrawdown],
   ];
   const explanation = series.demo
     ? 'Расчёты показаны на синтетическом ряду. Загрузите историю для анализа компании.'
@@ -372,44 +374,7 @@ function showInfo(section='data'){openDialog(`<h2 id="dialog-title">${section===
 const sectionSwitch = $('.filters');
 const sectionButtons = [...sectionSwitch.querySelectorAll('button')];
 const catalogButton = $('#catalog-open');
-const sectionIntroductions = [$$('.section-headings > h1'), $$('.section-descriptions > p')];
-let sectionIndex = 0;
-
-function showSectionIntroduction(nextIndex) {
-  if (nextIndex === sectionIndex) return;
-  const direction = Math.sign(nextIndex - sectionIndex);
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for (const elements of sectionIntroductions) {
-    const outgoing = elements[sectionIndex];
-    const incoming = elements[nextIndex];
-    const previousStyle = getComputedStyle(outgoing);
-    const from = {translate: previousStyle.translate, opacity: previousStyle.opacity};
-    const incomingAnimation = incoming.getAnimations().length > 0;
-    const incomingStyle = getComputedStyle(incoming);
-    const enter = incomingAnimation
-      ? {translate: incomingStyle.translate, opacity: incomingStyle.opacity}
-      : {translate: `${direction * 30}px`, opacity: 0};
-    for (const element of elements) {
-      for (const animation of element.getAnimations()) animation.cancel();
-    }
-
-    outgoing.setAttribute('aria-hidden', 'true');
-    incoming.removeAttribute('aria-hidden');
-    if (outgoing.id === 'home-title') {
-      outgoing.removeAttribute('id');
-      incoming.id = 'home-title';
-    }
-    if (!reduced) {
-      const options = {duration: 360, easing: 'cubic-bezier(.24,.74,.26,1)'};
-      outgoing.animate([
-        {...from, visibility: 'visible'},
-        {translate: `${-direction * 30}px`, opacity: 0, visibility: 'visible'}
-      ], options);
-      incoming.animate([enter, {translate: '0px', opacity: 1}], options);
-    }
-  }
-  sectionIndex = nextIndex;
-}
+const moveFeed = createFeedMotion($('.feed-section'));
 
 function showSectionSelection(catalogOpen = false) {
   const activeSection = sectionButtons.find(button => button.dataset.filter === state.filter);
@@ -420,7 +385,7 @@ function showSectionSelection(catalogOpen = false) {
     button.setAttribute('aria-pressed', String(button === selected));
   }
   catalogButton.setAttribute('aria-expanded', String(catalogOpen));
-  showSectionIntroduction(sectionButtons.indexOf(activeSection));
+  moveFeed(sectionButtons.indexOf(activeSection));
 }
 
 document.addEventListener('click',e=>{const c=e.target.closest('[data-company]'),n=e.target.closest('[data-news]'),s=e.target.closest('[data-save]'),f=e.target.closest('[data-filter]');if(c)openCompany(c.dataset.company);else if(n)openNews(n.dataset.news);else if(s){const id=s.dataset.save;state.saved.has(id)?state.saved.delete(id):state.saved.add(id);save('timu.saved',[...state.saved]);state.savedArticles=state.news.filter(n=>state.saved.has(n.id));save('timu.savedArticles',state.savedArticles);renderFeed();toast(state.saved.has(id)?'Сохранено':'Удалено из сохранённого')}else if(f){state.feedLimit=30;state.filter=f.dataset.filter;showSectionSelection();renderFeed()}else if(e.target.closest('[data-reset]')){state.query='';state.filter='all';state.savedOnly=false;state.feedLimit=30;state.newsFilters=defaultNewsFilters();save('timu.newsFilters',state.newsFilters);$('#search').value='';showSectionSelection();renderFeed()}});
@@ -446,12 +411,11 @@ $('#all-companies').onclick=openCatalog;catalogButton.onclick=openCatalog;
 $('#nav-learning').addEventListener('click', () => {
   openDialog(`<div class="premium-preview">
     <div class="premium-heading">
-      <div class="premium-heading-copy">
-        <span class="premium-section"><img src="assets/learning.svg" alt="">Обучение</span>
-        <h2 id="dialog-title" translate="no">Timu Premium</h2>
-      </div>
+      <span class="premium-section">Обучение</span>
+      <h2 id="dialog-title" translate="no">Timu Premium</h2>
     </div>
     <div class="premium-copy">
+      <p class="premium-description">Разбирайтесь в рыночных новостях и учитесь оценивать, как события могут повлиять на цену акций.</p>
       <p id="premium-note">Подписка на обучение ещё в разработке. Цены появятся, когда раздел будет готов.</p>
       <fieldset class="premium-terms" aria-describedby="premium-note"><legend>Срок подписки</legend>
         ${[3, 6, 12].map(months =>
@@ -476,16 +440,131 @@ const search = createScrollSearch({
 });
 bindSettings({search, read, save, goTop, openDialog, closeDialog, toast});
 const hero = $('#hero');
+const brand = $('#brand');
 const liquidBanner = createLiquidBanner(hero);
+const welcome = $('#welcome-dialog');
+const welcomeMark = welcome.querySelector('.welcome-brand');
+const welcomeMarkSlot = welcome.querySelector('.welcome-brand-slot');
+const welcomeCheck = $('#welcome-check');
+const welcomeConfirm = $('.welcome-confirm');
+const welcomePreview = $('#welcome-preview');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const welcomeAcceptanceKey = 'timu.welcomeAccepted';
+let welcomeAccepted = read(welcomeAcceptanceKey, false) === true;
 let introRunning = false;
+let previewTimer, bannerTimer, replayTimer, markFlight;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function updateWelcomeAction() {
+  brand.setAttribute('aria-label', welcomeAccepted ? 'timu — повторить заставку' : 'timu — открыть приветствие');
+}
+
+function resetWelcomeControls() {
+  welcomeCheck.checked = false;
+  welcomeConfirm.disabled = true;
+  welcomePreview.hidden = true;
+}
+
+function markPose(element) {
+  return {box: element.getBoundingClientRect(), color: getComputedStyle(element).color};
+}
+
+function dockWelcomeMark() {
+  markFlight?.cancel();
+  markFlight = null;
+  welcomeMarkSlot.append(welcomeMark);
+  welcomeMark.removeAttribute('style');
+}
+
+// Keep the moving wordmark in the dialog's top layer, outside the scrolling sheet.
+function flyWelcomeMark(from, target, color, duration, onLand) {
+  dockWelcomeMark();
+  if (reducedMotion.matches) {
+    onLand?.();
+    return;
+  }
+  const to = target.getBoundingClientRect();
+  welcome.append(welcomeMark);
+  Object.assign(welcomeMark.style, {
+    left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px'
+  });
+  const first = from.box;
+  const offset = `translate(${first.left - to.left}px, ${first.top - to.top}px) scale(${first.width / to.width}, ${first.height / to.height})`;
+  markFlight = welcomeMark.animate([
+    {transform: offset, color: from.color},
+    {transform: 'none', color}
+  ], {duration, easing: 'cubic-bezier(.45,.02,.22,1)', fill: 'both'});
+  markFlight.onfinish = () => {
+    dockWelcomeMark();
+    onLand?.();
+  };
+}
+reducedMotion.addEventListener('change', () => {
+  if (reducedMotion.matches) markFlight?.finish();
+});
+
+function showWelcome(from = markPose(brand)) {
+  if (welcome.open) return;
+  resetWelcomeControls();
+  welcome.classList.remove('welcome-arriving', 'welcome-leaving');
+  search.setEnabled(false);
+  welcome.showModal();
+  previewTimer = setTimeout(() => { welcomePreview.hidden = false; }, 10_000);
+  welcome.scrollTop = 0;
+  const purple = getComputedStyle(welcomeMark).color;
+  flyWelcomeMark(from, welcomeMarkSlot, purple, 1000);
+  welcome.classList.add('welcome-arriving');
+}
+
+function dismissWelcome(accept = false) {
+  if (!welcome.open || welcome.classList.contains('welcome-leaving')) return;
+  if (accept) {
+    if (!welcomeCheck.checked) return;
+    welcomeAccepted = true;
+    save(welcomeAcceptanceKey, true);
+    updateWelcomeAction();
+  }
+  clearTimeout(previewTimer);
+  const from = markPose(welcomeMark);
+  welcome.classList.add('welcome-leaving');
+  revealBanner();
+  flyWelcomeMark(from, brand, '#fff', 800, () => welcome.close());
+}
+welcomeCheck.addEventListener('change', () => {
+  welcomeConfirm.disabled = !welcomeCheck.checked;
+});
+welcomeConfirm.addEventListener('click', () => dismissWelcome(true));
+welcomePreview.addEventListener('click', () => dismissWelcome());
+welcome.addEventListener('cancel', event => {
+  event.preventDefault();
+  dismissWelcome();
+});
+welcome.addEventListener('close', () => {
+  if (welcome.open) return;
+  clearTimeout(previewTimer);
+  dockWelcomeMark();
+  resetWelcomeControls();
+  search.setEnabled(true);
+  brand.focus({preventScroll: true});
+});
+updateWelcomeAction();
+
+function revealBanner() {
+  clearTimeout(bannerTimer);
+  if (hero.classList.contains('banner-visible')) return;
+  liquidBanner.reveal();
+  hero.classList.add('banner-visible');
+  hero.dataset.bannerShownAt = String(Math.round(performance.now()));
+  brand.classList.add('light');
+  brand.dataset.tone = 'light';
+}
+
 async function intro(replay = false) {
-  if (introRunning) return;
+  if (introRunning || welcome.open) return;
   introRunning = true;
-  const brand = $('#brand');
   const splash = $('#splash');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const needsWelcome = !replay && !welcomeAccepted;
+  const firstMark = needsWelcome ? markPose(brand) : null;
   brand.style.transition = 'none';
   hero.classList.remove('banner-visible');
   const previousPhase = hero.hasAttribute('data-gradient-phase')
@@ -499,7 +578,11 @@ async function intro(replay = false) {
   splash.classList.remove('done');
   brand.style.transform = 'none';
 
-  if (!reduced) {
+  if (needsWelcome) {
+    splash.classList.add('done');
+    showWelcome(firstMark);
+    liquidBanner.prepare();
+  } else if (!reducedMotion.matches) {
     const bounds = brand.getBoundingClientRect();
     const dx = innerWidth / 2 - (bounds.left + bounds.width / 2);
     const dy = innerHeight / 2 - (bounds.top + bounds.height / 2);
@@ -516,15 +599,26 @@ async function intro(replay = false) {
   brand.classList.add('landed');
   brand.style.transition = '';
   hero.dataset.logoLandedAt = String(Math.round(performance.now()));
-  await wait(INTRO_HOLD_MS);
-  liquidBanner.reveal();
-  hero.classList.add('banner-visible');
-  hero.dataset.bannerShownAt = String(Math.round(performance.now()));
-  brand.classList.add('light');
-  brand.dataset.tone = 'light';
+  if (needsWelcome) {
+    bannerTimer = setTimeout(revealBanner, INTRO_HOLD_MS);
+  } else {
+    await wait(INTRO_HOLD_MS);
+    revealBanner();
+  }
   introRunning = false;
 }
-$('#brand').onclick=()=>{goTop();setTimeout(()=>intro(true),350)};
+brand.onclick = () => {
+  if (introRunning || replayTimer || welcome.open) return;
+  if (!welcomeAccepted) {
+    showWelcome();
+    return;
+  }
+  goTop();
+  replayTimer = setTimeout(() => {
+    replayTimer = null;
+    intro(true);
+  }, 350);
+};
 const newsTime=localizedDate({day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'});
 let lastNewsStatus={},lastNewsSignature='';
 function receiveNews(data){
@@ -541,25 +635,43 @@ function receiveNews(data){
 }
 function showNewsStatus(status){
   lastNewsStatus={...lastNewsStatus,...status};
-  $('#news-refresh').setAttribute('aria-disabled',Boolean(status.loading));$('#news-refresh').setAttribute('aria-busy',Boolean(status.loading));renderDataStatus();
+  renderDataStatus('all');
 }
-function renderDataStatus(){
-  const commodity=state.filter==='commodities',currency=state.filter==='currency',status=currency?lastCurrencyStatus:commodity?lastCommodityStatus:lastNewsStatus;
+function renderDataStatus(section=state.filter){
+  const commodity=section==='commodities',currency=section==='currency',status=currency?lastCurrencyStatus:commodity?lastCommodityStatus:lastNewsStatus;
   const at=status.checkedAt||status.verifiedAt,dated=at&&Number.isFinite(Date.parse(at))?newsTime.format(new Date(at))+' МСК':'';
   const stale=status.stale||status.unavailable||status.mode==='snapshot'||status.mode==='cached'||status.snapshot;
   const waiting=currency?'Обновляем курсы…':commodity?'Обновляем цены…':'Проверяем новые события…';
   const saved=currency?'Сохранённые курсы':commodity?'Сохранённые цены':'Сохранённая лента';
   const done=currency||commodity?'Проверено':'Обновлено';
   const prefix=status.loading?waiting:stale?saved:status.recent?'Уже проверено недавно':status.partial||status.mode==='partial'?'Частично обновлено':done;
-  $('#news-status').textContent=prefix+(dated?' · '+dated:'');$('#news-status').classList.toggle('stale',Boolean(stale));
-  $('.feed-section>.data-note .status-dot').classList.toggle('checking',Boolean(status.loading));$('.feed-section>.data-note .status-dot').classList.toggle('stale',Boolean(stale));
+  const row = $(`.section-statuses [data-section="${section}"]`);
+  const label = row.querySelector('.status-text');
+  label.textContent=prefix+(dated?' · '+dated:'');
+  label.classList.toggle('stale', Boolean(stale));
+  const dot = row.querySelector('.status-dot');
+  dot.classList.toggle('checking', Boolean(status.loading));
+  dot.classList.toggle('stale', Boolean(stale));
+  if (section !== state.filter) return;
+  const activeLabel = $('#news-status');
+  if (label !== activeLabel) {
+    activeLabel?.removeAttribute('id');
+    label.id = 'news-status';
+  }
+  const refresh = $('#news-refresh');
+  refresh.setAttribute('aria-label', currency ? 'Обновить курсы валют' : commodity ? 'Обновить цены' : 'Обновить новости');
+  refresh.setAttribute('aria-controls', commodity || currency ? section : 'news-panel');
+  refresh.setAttribute('aria-disabled', Boolean(status.loading));
+  refresh.setAttribute('aria-busy', Boolean(status.loading));
 }
 const newsFeed=createNewsFeed({onData:receiveNews,onStatus:status=>showNewsStatus(status.loading?status:{unavailable:false,snapshot:false,...status})});
-$('#news-refresh').onclick=()=>newsFeed.refresh(true);
+$('#news-refresh').onclick=() => {
+  const activeFeed = {all:newsFeed, currency:currencyPanel, commodities:commodityPanel}[state.filter];
+  if ($('#news-refresh').getAttribute('aria-disabled') !== 'true') activeFeed.refresh(true);
+};
 $('#feed-more').onclick=()=>{state.feedLimit+=30;renderFeed()};
 $('#news-filter').onclick=createNewsFilterDialog({openDialog,closeDialog,getDialogContent:()=>$('#dialog-content'),getFilters:()=>state.newsFilters,setFilters:filters=>{state.newsFilters=normalizeNewsFilters(filters);state.feedLimit=30;save('timu.newsFilters',state.newsFilters);renderFeed()}});
 async function init(){
-  intro();
   try{
     const [nr,cr]=await Promise.all([fetch('news.json'),fetch('assets/companies-core.json')]);
     if(!nr.ok||!cr.ok)throw Error('Нет соединения с данными');
@@ -595,5 +707,6 @@ document.addEventListener('error', e => {
   image.classList.add('fallback-logo');
   image.closest('.company-mini')?.classList.add('missing-brand');
 }, true);
+intro();
 init();
 

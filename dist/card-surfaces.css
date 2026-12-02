@@ -1,12 +1,15 @@
 :root {
-  --timu-violet-bright: #8b3dff;
-  --timu-violet-mid: #5120b1;
-  --timu-violet-deep: #04002b;
+  --timu-violet-bright: #947ca6;
+  --timu-violet-mid: #735887;
+  --timu-violet-deep: #4b375f;
   --timu-brand-gradient: linear-gradient(155deg, var(--timu-violet-bright), var(--timu-violet-mid) 43%, var(--timu-violet-deep));
-  --link-purple: #5d2b9e;
-  --active-purple: #642bb6;
+  --link-purple: #6d5083;
+  --active-purple: #775a8b;
   --purple: var(--active-purple);
-  --link-purple-hover: #7338b9;
+  --link-purple-hover: #593e70;
+  --timu-accent-border: #b7a3c8;
+  --timu-accent-focus: #89719e;
+  --timu-accent-wash: #ede6f2;
   --card-surface: #f7f6f8;
   --card-outline: #f9f8fa;
   --card-muted-ink: #645e6a;
@@ -33,9 +36,10 @@
   line-height: 1.2;
   font-weight: 650;
   overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px #4b375f80;
 }
 .company-name-mark.compact strong { font-size: clamp(10px, 1.5vw, 12px); }
-.company-name-mark svg { width: 40px; height: 21px; color: #d4b1ff; }
+.company-name-mark svg { width: 40px; height: 21px; color: #eadbf4; }
 @media (prefers-reduced-motion: reduce) {
   .company-name-mark { transition: none; }
 }
@@ -74,7 +78,7 @@
 }
 
 .bookmark[aria-pressed="true"] { color: var(--active-purple); }
-.bookmark[aria-pressed="true"] svg { fill: #e8ddf5; }
+.bookmark[aria-pressed="true"] svg { fill: var(--timu-accent-wash); }
 .primary-link { background: var(--active-purple); }
 .primary-link:hover { background: var(--link-purple-hover); }
 

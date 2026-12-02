@@ -29,6 +29,7 @@
 
 .app-shell:has(.is-profile-editing) {
   max-width: none;
+  margin-top: 0;
   padding-inline: 0;
 }
 .settings-view.is-profile-editing { max-width: none; padding-inline: 0; }
@@ -41,7 +42,7 @@
   isolation: isolate;
   min-height: clamp(330px, 42vw, 475px);
   overflow: hidden;
-  border-radius: 34px 34px 0 0;
+  border-radius: 0;
   background: #232332;
   color: #fff;
 }
@@ -55,20 +56,22 @@
   pointer-events: none;
 }
 
-.profile-editor-hero .profile-photo {
-  z-index: -2;
-  object-position: 42% 50%;
-}
+.profile-banner .profile-photo,
+.profile-editor-hero .profile-photo { object-position: center; }
+.profile-editor-hero .profile-photo { z-index: -2; scale: 1.065; }
+.profile-editor-hero .profile-photo,
+.profile-photo-travel > img { transform-origin: center top; }
 
 .profile-editor-close {
   position: absolute;
-  top: calc(14px + env(safe-area-inset-top, 0px));
+  top: calc(14px + var(--profile-safe-top, env(safe-area-inset-top, 0px)));
   right: max(14px, env(safe-area-inset-right));
   display: grid;
   place-items: center;
   width: 42px;
   height: 42px;
-  padding: 10px;
+  padding: 0;
+  line-height: 0;
   border: 1px solid #fff6;
   border-radius: 50%;
   background: #1b1524ac;
@@ -76,6 +79,7 @@
 }
 
 .profile-editor-close svg {
+  display: block;
   width: 23px;
   height: 23px;
   fill: none;
@@ -111,6 +115,7 @@
   display: block;
   width: 88%;
   height: auto;
+  filter: contrast(.75) brightness(1.44);
   mix-blend-mode: multiply;
 }
 
@@ -174,28 +179,53 @@
 .profile-avatar-option:focus-visible { outline-color: var(--active-purple); }
 
 @media (max-width: 860px) {
-  .app-shell:has(.is-profile-editing) { margin-top: 0; }
-  .profile-editor-hero { border-radius: 0; }
+  :root {
+    --profile-safe-top: env(safe-area-inset-top, 0px);
+    --profile-card-inset: 12px;
+    --profile-photo-height: calc(clamp(330px, 71vw, 475px) + var(--profile-safe-top));
+  }
+
+  .profile-editor-hero { min-height: var(--profile-photo-height); }
+
+  /* Both headers use the same centered crop. The editor adds a vertical zoom. */
+  .profile-banner .profile-photo,
+  .profile-editor-hero .profile-photo,
+  .profile-photo-travel > img {
+    inset: 0 auto auto 50%;
+    width: 100vw;
+    height: var(--profile-photo-height);
+    translate: -50% 0;
+  }
+  .profile-banner .profile-photo { top: calc(-1 * var(--profile-card-inset)); }
 }
 
 @media (display-mode: standalone) and (max-width: 860px) {
+  :root { --profile-card-inset: calc(12px + var(--profile-safe-top)); }
   .app-shell:not(:has(.is-profile-editing)) {
-    margin-top: calc(12px + env(safe-area-inset-top, 0px));
+    margin-top: var(--profile-card-inset);
   }
   body::before {
     content: '';
     position: fixed;
     inset: 0 0 auto;
-    height: env(safe-area-inset-top, 0px);
+    height: var(--profile-safe-top);
     z-index: 31;
     background: #292330;
     pointer-events: none;
   }
-  body:has(.is-profile-editing)::before { background: #1a142896; }
+  body:has(.is-profile-editing)::before { display: none; }
+  .profile-editor-hero.is-photo-travelling::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--profile-safe-top);
+    z-index: -2;
+    background: #232332 url('assets/profile-background.webp') center top / auto var(--profile-photo-height) no-repeat;
+    pointer-events: none;
+  }
 }
 
 @media (max-width: 620px) {
-  .profile-editor-hero .profile-photo { object-position: 40% 50%; }
   .profile-editor-options { width: min(100% - 36px, 310px); margin-top: 20px; }
 }
 
@@ -223,14 +253,22 @@
   pointer-events: none;
 }
 
-.profile-photo-travel > :is(img, span) {
+.profile-photo-travel > span,
+.profile-photo-travel > img {
   position: absolute;
+}
+
+.profile-photo-travel > span {
   inset: 0;
   width: 100%;
   height: 100%;
 }
 
-.profile-photo-travel > img { object-fit: cover; }
+.profile-photo-travel > img { object-fit: cover; object-position: center; }
+
+@media (min-width: 861px) {
+  .profile-photo-travel > img { inset: 0; width: 100%; height: 100%; }
+}
 
 .profile-person-leaving {
   position: absolute;

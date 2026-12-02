@@ -4,8 +4,8 @@
 .chart-wrap .dot-price-chart .dot-grid{stroke:#dedede;stroke-width:1;stroke-dasharray:2 6;opacity:.75}
 .chart-wrap .dot-price-chart circle{stroke:none;pointer-events:none}
 .chart-wrap .dot-price-chart text{fill:#8c8c8c;stroke:none;font-size:9px}
-.chart-wrap .dot-price-chart .dot-marker{stroke:#9b71cf;stroke-opacity:.46;stroke-width:1;stroke-dasharray:2 4;pointer-events:none}
-.chart-wrap .dot-price-chart:focus-visible:not(.pointer-inspection){outline:2px solid #8054bd;outline-offset:2px}
+.chart-wrap .dot-price-chart .dot-marker{stroke:var(--timu-accent-focus);stroke-opacity:.46;stroke-width:1;stroke-dasharray:2 4;pointer-events:none}
+.chart-wrap .dot-price-chart:focus-visible:not(.pointer-inspection){outline:2px solid var(--timu-accent-focus);outline-offset:2px}
 .chart-tooltip{margin-top:4px}
 .quote-row{display:block}
 .quote-main{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:14px}
@@ -14,17 +14,34 @@
 .quote-row .change small{display:inline;margin:0;font-weight:400;color:inherit}
 .quote-row .change.positive,.metric .positive{color:#247443}
 .quote-row .change.negative,.metric .negative{color:#a7313b}
+.metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 [data-rolling-number] {
-  display: inline-grid;
-  overflow: hidden;
-  vertical-align: bottom;
+  --rolling-width: 10ch;
+  display: inline-flex;
+  justify-content: flex-end;
+  min-inline-size: var(--rolling-width);
+  block-size: 1.35em;
+  line-height: 1.35;
+  position: relative;
+  vertical-align: baseline;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-[data-rolling-number] > span { grid-area: 1 / 1; text-align: end; }
-[data-rolling-number] > .positive { color: #247443; }
-[data-rolling-number] > .negative { color: #a7313b; }
-[data-rolling-number] > .neutral { color: var(--ink); }
+.metric [data-rolling-number] { --rolling-width: 7ch; }
+.rolling-number-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.rolling-number-track { display: inline-flex; block-size: 100%; overflow: hidden; }
+.rolling-place { display: inline-grid; flex: none; align-content: start; justify-items: center; overflow: hidden; }
+.rolling-digit { inline-size: 1ch; }
+.rolling-place > span { grid-area: 1 / 1; transition: color 190ms ease; }
+.rolling-place > .positive { color: #247443; }
+.rolling-place > .negative { color: #a7313b; }
+.rolling-place > .neutral { color: var(--ink); }
 
 .chart-period-switch,
 .filters {
@@ -64,7 +81,7 @@
 .filters > button[aria-pressed="true"] {
   background: transparent;
   box-shadow: none;
-  color: var(--link-purple, #5d2b9e);
+  color: var(--link-purple);
 }
 
 .filters {
@@ -94,10 +111,11 @@
 }
 
 .filters > button[aria-pressed="true"], .filters #catalog-open[aria-pressed="true"] {
-  color: var(--link-purple, #5d2b9e);
+  color: var(--link-purple);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rolling-place > span,
   .chart-period-switch::before,
   .chart-period-switch > button,
   .filters::before,

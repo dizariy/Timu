@@ -89,7 +89,7 @@ function bestCard(code,offers,forecast){
   </section>`;
 }
 
-export function createCurrencyPanel(root,{onStatus=()=>{}}={}){
+export function createCurrencyPanel(root,{externalControls=false,onStatus=()=>{}}={}){
   let active=false,busy=false,data=null,query='',expanded=false,limit=40,timer=null,controller=null,generation=0,lastSuccess=0,notice='',cached=false,pending=null,recent=false;
   let serverAvailable = true;
   let snapshotLoaded = false;
@@ -107,7 +107,9 @@ export function createCurrencyPanel(root,{onStatus=()=>{}}={}){
     const {offers,codes}=selection(),banks=new Set(offers.map(offer=>offer.bank)),hasData=Boolean(data?.offers.length);
     const sourceURL=data?.source.url;
     if(data?.status==='partial'&&!notice)notice='Часть источников пока недоступна. Лучшие курсы выбраны из полученных предложений.';
-    root.innerHTML=`<div class="currency-heading"><h2>Курсы банков</h2><button type="button" class="refresh-control" data-currency-action="refresh" aria-label="Обновить курсы валют" aria-busy="${busy}" aria-disabled="${busy}">${refreshIcon}</button></div>${hasData?`<p class="currency-caption">${query.trim()?'Лучшие среди найденных предложений':'Лучшие из полученных предложений'} · BYN за единицу валюты</p>`:''}${notice||cached||data?.stale?`<p class="currency-notice" role="status">${escape(notice||(cached?'Показаны сохранённые курсы. Проверяем обновления…':'Источник вернул сохранённые курсы.'))}</p>`:''}${hasData?`${offers.length?`<div class="currency-cards">${codes.map(code=>bestCard(code,offers,data.forecasts[code])).join('')}</div><button class="currency-expand" type="button" data-currency-action="expand" aria-expanded="${expanded}" aria-controls="currency-bank-list"><span>${expanded?'Скрыть банки':'Все банки'}</span><span class="currency-bank-count">${banks.size}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><div id="currency-bank-list" class="currency-bank-list" ${expanded?'':'hidden'}><p class="currency-list-caption">${'Лучшие курсы каждого банка'} · ${banks.size}</p>${expanded?groupCurrencyBanks(offers).slice(0,limit).map(bank=>bankRow(bank,codes)).join(''):''}${expanded&&banks.size>limit?'<button type="button" class="small-button currency-more" data-currency-action="more">Показать ещё</button>':''}</div>`:'<div class="currency-empty"><strong>Банки не найдены</strong><p>Попробуйте название банка, город, USD или EUR.</p></div>'}<p class="currency-coverage">${escape(data.coverage.label)}${data.coverage.complete?'':' · список ограничен данными источника'}</p><p class="currency-source">${sourceURL?`<a href="${escape(sourceURL)}" target="_blank" rel="noopener noreferrer">${escape(data.source.name)}</a>`:escape(data.source.name)}<span>Курс зависит от отделения и может измениться до обмена.</span></p>`:`<div class="currency-empty" role="status"><strong>${busy?'Получаем курсы банков…':'Курсы пока недоступны'}</strong><p>${busy?'USD и EUR появятся после ответа источника.':'Сейчас не удалось получить предложения банков. Попробуйте обновить данные.'}</p>${busy?'':'<button type="button" class="small-button" data-currency-action="refresh">Повторить</button>'}</div>`}`;
+    const refreshButton = externalControls ? '' :
+      `<button type="button" class="refresh-control" data-currency-action="refresh" aria-label="Обновить курсы валют" aria-busy="${busy}" aria-disabled="${busy}">${refreshIcon}</button>`;
+    root.innerHTML=`<div class="currency-heading"><h2>Курсы банков</h2>${refreshButton}</div>${hasData?`<p class="currency-caption">${query.trim()?'Лучшие среди найденных предложений':'Лучшие из полученных предложений'} · BYN за единицу валюты</p>`:''}${notice||cached||data?.stale?`<p class="currency-notice" role="status">${escape(notice||(cached?'Показаны сохранённые курсы. Проверяем обновления…':'Источник вернул сохранённые курсы.'))}</p>`:''}${hasData?`${offers.length?`<div class="currency-cards">${codes.map(code=>bestCard(code,offers,data.forecasts[code])).join('')}</div><button class="currency-expand" type="button" data-currency-action="expand" aria-expanded="${expanded}" aria-controls="currency-bank-list"><span>${expanded?'Скрыть банки':'Все банки'}</span><span class="currency-bank-count">${banks.size}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><div id="currency-bank-list" class="currency-bank-list" ${expanded?'':'hidden'}><p class="currency-list-caption">${'Лучшие курсы каждого банка'} · ${banks.size}</p>${expanded?groupCurrencyBanks(offers).slice(0,limit).map(bank=>bankRow(bank,codes)).join(''):''}${expanded&&banks.size>limit?'<button type="button" class="small-button currency-more" data-currency-action="more">Показать ещё</button>':''}</div>`:'<div class="currency-empty"><strong>Банки не найдены</strong><p>Попробуйте название банка, город, USD или EUR.</p></div>'}<p class="currency-coverage">${escape(data.coverage.label)}${data.coverage.complete?'':' · список ограничен данными источника'}</p><p class="currency-source">${sourceURL?`<a href="${escape(sourceURL)}" target="_blank" rel="noopener noreferrer">${escape(data.source.name)}</a>`:escape(data.source.name)}<span>Курс зависит от отделения и может измениться до обмена.</span></p>`:`<div class="currency-empty" role="status"><strong>${busy?'Получаем курсы банков…':'Курсы пока недоступны'}</strong><p>${busy?'USD и EUR появятся после ответа источника.':'Сейчас не удалось получить предложения банков. Попробуйте обновить данные.'}</p>${busy?'':'<button type="button" class="small-button" data-currency-action="refresh">Повторить</button>'}</div>`}`;
     if(focused)root.querySelector(`[data-currency-action="${focused}"]`)?.focus({preventScroll:true});
   }
   function schedule(){clearTimeout(timer);if(active&&!document.hidden&&serverAvailable)timer=setTimeout(()=>refresh(),REFRESH_MS)}
@@ -178,7 +180,18 @@ export function createCurrencyPanel(root,{onStatus=()=>{}}={}){
   function click(event){const button=event.target.closest('[data-currency-action]');if(!button||!root.contains(button))return;switch(button.dataset.currencyAction){case'refresh':refresh(true);break;case'expand':expanded=!expanded;render();break;case'more':limit+=40;render();break}}
   root.addEventListener('click',click);document.addEventListener('visibilitychange',visibility);
   return {
-    setActive(value){if(active===Boolean(value))return;active=Boolean(value);root.hidden=!active;if(!active){cancel();return}render();if(!lastSuccess||Date.now()-lastSuccess>=REFRESH_MS||cached)refresh();else schedule()},
+    setActive(value) {
+      if (active === Boolean(value)) return;
+      active = Boolean(value);
+      if (!externalControls) root.hidden = !active;
+      if (!active) {
+        cancel();
+        return;
+      }
+      render();
+      if (!lastSuccess || Date.now() - lastSuccess >= REFRESH_MS || cached) refresh();
+      else schedule();
+    },
     setQuery(value){value=String(value||'');if(query===value)return;query=value;limit=40;if(active)render()},
     refresh,
     onVisibility:visibility,

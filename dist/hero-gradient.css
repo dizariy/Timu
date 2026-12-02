@@ -6,7 +6,7 @@
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  background: #120d1d;
+  background: #17121e;
 }
 
 .banner-visible .hero-art {
@@ -21,7 +21,7 @@
 .hero-field {
   position: absolute;
   inset: -18px;
-  background: #171021;
+  background: #1d1625;
   filter: blur(var(--hero-scroll-blur, 0px));
 }
 
@@ -38,12 +38,12 @@
 /* Keep light streams visible behind the letters in every phase. */
 .hero-field::after {
   content: '';
-  background: linear-gradient(180deg, #190c2b96 9%, #190c2b96 37%, transparent 88%);
+  background: linear-gradient(180deg, #2618338c 9%, #2618338c 37%, transparent 88%);
   mask-image: linear-gradient(90deg, transparent, black 30%, black 70%, transparent);
 }
 
 .liquid-still .hero-field {
-  background: #171021 url('assets/liquid-still.webp') center / cover;
+  background: #1d1625 url('assets/liquid-still.webp') center / cover;
 }
 .liquid-still .hero-liquid { display: none; }
 

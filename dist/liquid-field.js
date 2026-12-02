@@ -5,15 +5,15 @@ const sineTable = Float32Array.from({length: TABLE_SIZE}, (_, i) => Math.sin(i /
 const wave = turns => sineTable[Math.floor(turns * TABLE_SIZE) & (TABLE_SIZE - 1)];
 
 const stops = [
-  [-1.4, 14, 10, 21],
-  [-.48, 20, 13, 31],
-  [-.26, 38, 22, 56],
-  [-.12, 77, 43, 111],
-  [.02, 133, 92, 174],
-  [.17, 184, 150, 213],
-  [.38, 211, 188, 232],
-  [.85, 232, 216, 245],
-  [1.4, 241, 229, 250]
+  [-1.4, 23, 18, 30],
+  [-.48, 29, 22, 37],
+  [-.26, 45, 33, 56],
+  [-.12, 79, 58, 97],
+  [.02, 130, 103, 151],
+  [.17, 179, 154, 198],
+  [.38, 209, 190, 224],
+  [.85, 232, 218, 241],
+  [1.4, 241, 230, 248]
 ];
 
 // ImageData stores RGBA bytes in native memory order. Build the lookup in

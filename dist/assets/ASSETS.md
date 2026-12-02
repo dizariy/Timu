@@ -84,7 +84,9 @@ The home banner renders a continuous violet liquid field with a 30-second loop. 
 
 The profile background is a high-resolution restoration of the user-supplied photograph. The two WebP sizes are 1860 × 846 and 900 × 409 px.
 
-Avatars 1–7 use the transparent artwork supplied for revision 9. Avatar 8 uses the supplied «Футуристический робот с неоновым визором.png», cropped to its visible bounds and encoded as a transparent 480 × 480 WebP.
+Avatar 1 uses the red-stone character from Correct12 (11.png). Correct13 replaces avatar 3 with the green character from 15.png and adds the pink character from 18.png as avatar 9. Their 480 × 480 WebP files preserve the original artwork with transparent corners. Avatars 2 and 4–7 use the artwork supplied for revision 9. Avatar 8 uses the supplied «Футуристический робот с неоновым визором.png».
+
+The Premium banner uses premium-lavender.webp (1672 × 941). The built-in image editor enlarged and recolored image 5 from Correct12.docx in dusty lavender, preserving the arrangement of capsules, rings and blocks and omitting the embossed letter.
 
 
 ## Expanded stock catalog — 2026-10-06

@@ -1,5 +1,5 @@
 /* Shared colours for the filter and the date badge. */
-:root{--urgent:#ff952b;--important:#b5ff45;--ordinary:#8840ff}
+:root{--urgent:#ff952b;--important:#b5ff45;--ordinary:var(--active-purple)}
 .filter-choice.negative{--indicator-on:var(--urgent)}
 .filter-choice.positive{--indicator-on:var(--important)}
 .filter-choice.neutral{--indicator-on:var(--ordinary)}
@@ -24,7 +24,7 @@
 }
 .news-card,.news-card.missing-brand { background: none; }
 .news-card.missing-brand {
-  --brand-gradient: linear-gradient(155deg,#8b3dff 0%,#5120b1 43%,#04002b 100%);
+  --brand-gradient: linear-gradient(155deg,var(--timu-violet-bright) 0%,var(--timu-violet-mid) 43%,var(--timu-violet-deep) 100%);
 }
 .news-card:hover { transform: none; }
 .news-card::before {
@@ -86,7 +86,7 @@
   .news-card .card-body:hover { scale: 1.018; box-shadow: 0 7px 19px #00000013; }
 }
 .close-control,.search-close{transition:background-color .16s ease,color .16s ease,box-shadow .16s ease}
-.close-control:active,.search-shell .search-close:active,.catalog-search-shell .close-control:active{background:#853aff;color:#fff;box-shadow:inset 3px 3px 7px #42177b75,inset -2px -2px 5px #c9a5ff70;transform:scale(.95)}
+.close-control:active,.search-shell .search-close:active,.catalog-search-shell .close-control:active{background:#853aff;color:#fff;box-shadow:inset 3px 3px 7px #5d426e75,inset -2px -2px 5px #bfa7d070;transform:scale(.95)}
 
 /* Scrollbars sit inside the surface and fade after scrolling. Native scrolling remains. */
 html,.dialog-scroll{scrollbar-width:none;scrollbar-gutter:auto}
@@ -98,8 +98,8 @@ dialog>.soft-scrollbar{position:absolute;top:64px;bottom:22px;right:7px;z-index:
 .soft-scrollbar.visible,.soft-scrollbar:focus-within{opacity:1;pointer-events:auto}
 .soft-scrollbar[hidden]{display:none!important}
 .soft-scrollbar-thumb{position:absolute;inset:0 0 auto;height:32px;min-height:28px;padding:0;border:0;border-radius:8px;background:#aaa;touch-action:none;cursor:grab;transform:none}
-.soft-scrollbar-thumb:active{background:#853aff;cursor:grabbing;transform:none}
-.soft-scrollbar-thumb:focus-visible{outline:2px solid #853aff;outline-offset:2px}
+.soft-scrollbar-thumb:active{background:var(--active-purple);cursor:grabbing;transform:none}
+.soft-scrollbar-thumb:focus-visible{outline:2px solid var(--timu-accent-focus);outline-offset:2px}
 body.no-scroll>.soft-scrollbar{visibility:hidden}
 @media(max-width:860px){
   .dialog-scroll{padding:0 22px max(28px,env(safe-area-inset-bottom));max-height:calc(100dvh - 20px)}

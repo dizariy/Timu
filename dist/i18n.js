@@ -96,7 +96,10 @@ function makeFormatter(Format, options) {
     ru: new Format('ru-RU', options),
     en: new Format('en-GB', options)
   };
-  return {format: value => formatters[language].format(value)};
+  return {
+    format: value => formatters[language].format(value),
+    formatToParts: value => formatters[language].formatToParts(value),
+  };
 }
 
 export const localizedDate = options => makeFormatter(Intl.DateTimeFormat, options);

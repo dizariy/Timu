@@ -140,9 +140,9 @@ button.settings-row[role="switch"]:active {
   grid-area: 1 / 1 / 2 / 2;
   inset: 0;
   z-index: 1;
-  border: 1px solid #cfb9e7;
+  border: 1px solid var(--timu-accent-border);
   border-radius: 14px;
-  background: #eee4f7;
+  background: var(--timu-accent-wash);
   transform: translateY(calc(var(--option-index) * (100% + var(--option-gap))));
   transition: transform 360ms cubic-bezier(.24,.74,.26,1);
   pointer-events: none;

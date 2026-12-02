@@ -2,7 +2,7 @@ import {closeIcon} from './ui-icons.js';
 
 const PROFILE_KEY = 'timu.profile';
 const DEFAULT_AVATAR = 'assets/timu.png';
-const AVATAR_COUNT = 8;
+const AVATAR_COUNT = 9;
 const SLOT_COUNT = 9;
 const MAX_NAME_LENGTH = 48;
 
@@ -13,8 +13,8 @@ const LABELS = {
 
 const avatarPath = number => number ? `assets/avatars/avatar-${number}.webp` : DEFAULT_AVATAR;
 
-// The photo keeps object-fit: cover while its clipping frame changes aspect ratio.
-// Only the isolated, decorative frame is resized; the surrounding layout is already settled.
+// The clipping frame changes shape around the photo. The mobile crop is shared
+// by both views so the photo stays aligned while the frame opens vertically.
 function createProfileMotion(banner, editorHero) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const frame = document.createElement('div');
@@ -45,7 +45,8 @@ function createProfileMotion(banner, editorHero) {
     return {
       rect: element.getBoundingClientRect(),
       radius: getComputedStyle(element).borderRadius,
-      position: getComputedStyle(image).objectPosition,
+      photoTop: getComputedStyle(image).top,
+      photoScale: getComputedStyle(image).scale,
       src: image.currentSrc || image.src,
       tint: moving ? Number(getComputedStyle(shades[1]).opacity) : Number(header === editorHero),
       personOpacity: header === editorHero ? Number(getComputedStyle(person).opacity)
@@ -81,7 +82,8 @@ function createProfileMotion(banner, editorHero) {
     });
     const geometryChange = frame.animate([geometry(from), geometry(to)], timing);
     animations = [
-      geometryChange, photo.animate([{objectPosition: from.position}, {objectPosition: to.position}], timing),
+      geometryChange,
+      photo.animate([{top: from.photoTop, scale: from.photoScale}, {top: to.photoTop, scale: to.photoScale}], timing),
       shades[0].animate([{opacity: 1 - from.tint}, {opacity: 1 - to.tint}], timing),
       shades[1].animate([{opacity: from.tint}, {opacity: to.tint}], timing)
     ];
@@ -142,6 +144,8 @@ export function bindProfileEditor({settings}) {
   const profileAvatar = banner.querySelector('.profile-mark');
   const edit = banner.querySelector('#profile-edit');
   const skip = document.querySelector('.skip');
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  const defaultThemeColor = themeColor?.content;
   const form = document.createElement('form');
   form.id = 'profile-editor';
   form.className = 'profile-editor';
@@ -246,6 +250,7 @@ export function bindProfileEditor({settings}) {
     motion.clear();
     form.hidden = true;
     settings.classList.remove('is-profile-editing');
+    if (themeColor) themeColor.content = defaultThemeColor;
     skip.href = '#settings-title';
     input.value = saved.name;
     draftAvatar = saved.avatar;
@@ -266,6 +271,7 @@ export function bindProfileEditor({settings}) {
     draftAvatar = saved.avatar;
     paintDraft();
     settings.classList.add('is-profile-editing');
+    if (themeColor) themeColor.content = '#232332';
     form.hidden = false;
     skip.href = '#profile-name';
     window.scrollTo({top: 0, behavior: 'instant'});

@@ -1,7 +1,7 @@
 /* Brand-specific surfaces and restrained fallback treatment. */
 [hidden]{display:none!important}
 .news-card{background:linear-gradient(135deg,var(--c1),var(--c2));background-size:120px 100%;background-repeat:repeat}
-.news-card.missing-brand,.company-mini.missing-brand{background:linear-gradient(155deg,#8b3dff 0%,#5120b1 43%,#04002b 100%);background-size:120px 100%}
+.news-card.missing-brand,.company-mini.missing-brand{background:linear-gradient(155deg,var(--timu-violet-bright) 0%,var(--timu-violet-mid) 43%,var(--timu-violet-deep) 100%);background-size:120px 100%}
 .company-mini.missing-brand{background-size:100% 100%}
 .company-mini.missing-brand img.fallback-logo{filter:invert(1);mix-blend-mode:screen}
 .news-card.meta:not(.missing-brand) .company-logo-button img{filter:none}
@@ -11,7 +11,7 @@
 
 /* The logo mask supplies both the splash and banner wordmarks. */
 .hero{background:transparent}
-.brand{mix-blend-mode:normal;color:#0b0b0b;transition:color 800ms ease}
+.brand{mix-blend-mode:normal;color:var(--ink);transition:color 800ms ease}
 .brand.light{color:#fff}
 .brand svg{display:block;width:100%;height:100%;stroke:none;fill:currentColor}
 

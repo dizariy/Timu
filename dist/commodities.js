@@ -77,7 +77,7 @@ function resourceCard(item) {
   </button>`;
 }
 
-export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=()=>{},renderPurchaseOffers=()=>{}}={}){
+export function createCommodityPanel(root,{externalControls=false,openDialog,getDialogContent,onStatus=()=>{},renderPurchaseOffers=()=>{}}={}){
   let snapshotLoaded=false,active=false,busy=false,query='',timer,controller,lastDataCheck=0,notice='',recent=false,requestGeneration=0,pendingRootRender=false;
   let items=initialItems(),detailId=null,detailMarket='WORLD',detailPeriod='3M';
   try{const cached=JSON.parse(localStorage.getItem('timu.resources.v2')||'null');if(Array.isArray(cached))items=items.map(item=>{const saved=cached.find(row=>row.id===item.id);return saved&&Number.isFinite(saved.price)&&saved.price>0?normalizeItem(saved,item):item})}catch{}
@@ -93,9 +93,11 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
     if(getDialogContent?.()?.closest('dialog')?.open){pendingRootRender=true;return;}
     pendingRootRender=false;
     const focused=root.contains(document.activeElement)?document.activeElement.closest('[data-resource]')?.dataset.resource:null;
-    const refreshFocused=root.contains(document.activeElement)&&document.activeElement.matches('[data-resource-refresh]');
+    const refreshFocused=!externalControls&&root.contains(document.activeElement)&&document.activeElement.matches('[data-resource-refresh]');
     const list=items.filter(item=>`${item.name} ${translate(item.name)} ${item.symbol} ${resourceIdentifier(item)} ${item.code} ${item.id==='WB_GAS_US'?'газ энергия energy':''} ${item.id==='WB_BRENT'?'нефть энергия energy':''}`.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru')));
-    root.innerHTML=`<div class="commodity-heading resource-heading"><h2>Металлы и энергия<span class="resource-count">${list.length}</span></h2><button class="refresh-control" data-resource-refresh aria-label="Обновить цены" aria-busy="${busy}" aria-disabled="${busy}">${refreshIcon}</button></div>
+    const refreshButton = externalControls ? '' :
+      `<button class="refresh-control" data-resource-refresh aria-label="Обновить цены" aria-busy="${busy}" aria-disabled="${busy}">${refreshIcon}</button>`;
+    root.innerHTML=`<div class="commodity-heading resource-heading"><h2>Металлы и энергия<span class="resource-count">${list.length}</span></h2>${refreshButton}</div>
       <div class="resource-list">${list.map(resourceCard).join('')}</div>${!list.length?'<div class="empty"><strong>Ничего не найдено</strong><span>Попробуйте «золото», «медь» или «нефть».</span></div>':''}`;
     if(focused)[...root.querySelectorAll('[data-resource]')].find(button=>button.dataset.resource===focused)?.focus({preventScroll:true});
     else if(refreshFocused)root.querySelector('[data-resource-refresh]')?.focus({preventScroll:true});
@@ -290,7 +292,7 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
             if(!signal.aborted){mergeRegional(data);lastDataCheck=Date.parse(data.updatedAt)||0;render()}
           }
         }catch{}
-        snapshotLoaded=!signal.aborted;
+        if(!signal.aborted)snapshotLoaded=true;
       }
       if(signal.aborted)return;
       try{
@@ -332,7 +334,22 @@ export function createCommodityPanel(root,{openDialog,getDialogContent,onStatus=
   }
 
   return {
-    setActive(value){if(active===value)return;active=value;root.hidden=!value;clearTimeout(timer);if(!value){controller?.abort();return;}render();if(!busy)refresh();},
+    setActive(value) {
+      if (active === value) return;
+      active = value;
+      if (!externalControls) root.hidden = !value;
+      clearTimeout(timer);
+      if (!value) {
+        requestGeneration++;
+        controller?.abort();
+        controller = null;
+        busy = false;
+        return;
+      }
+      render();
+      refresh();
+    },
+    refresh,
     setQuery(value){if(query===value)return;query=value;if(active)render();},
     onVisibility(){clearTimeout(timer);if(document.hidden)controller?.abort();else if(active&&!busy)refresh();},
   };

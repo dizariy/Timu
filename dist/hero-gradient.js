@@ -112,6 +112,12 @@ export function createLiquidBanner(hero) {
       elapsed = phase * GRADIENT_CYCLE_MS / PHASE_COUNT;
       hero.dataset.gradientPhase = String(phase);
     },
+    prepare() {
+      if (context && !document.hidden) {
+        sizeSurface();
+        paint(elapsed);
+      }
+    },
     reveal() {
       revealed = true;
       sync();

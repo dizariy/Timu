@@ -55,7 +55,7 @@ assert(comparison.references.some(offer => offer.provider.id === 'non-final'));
 assert.equal(groupCommodityOffers({sources:[suppliers[0], suppliers[0]]}, {symbol:'XAU', market:'BY', now})[0].comparisons.length, 0);
 
 const dots = buildDotChartModel([{date:date(0),close:10},{date:date(1),close:19}]).columns.at(-1).dots;
-assert.equal(dots[0].color, '#150d53');
-assert(dots.some(dot => dot.color === '#a565ff'));
+assert.equal(dots[0].color, '#463457');
+assert(dots.some(dot => dot.color === '#a685bb'));
 assert.equal(dots.at(-1).color, '#ffea00');
 console.log('Official FX baseline, physical offer comparison, and three chart colors: passed.');

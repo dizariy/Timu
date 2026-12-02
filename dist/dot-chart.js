@@ -19,8 +19,8 @@ const {width, height, left, right, top, bottom} = DOT_CHART_GEOMETRY;
 const plotHeight = bottom - top;
 
 function dotColor(fraction) {
-  const dark = [21, 13, 83];
-  const violet = [165, 101, 255];
+  const dark = [70, 52, 87];
+  const violet = [166, 133, 187];
   const yellow = [255, 234, 0];
   const [from, to] = fraction <= .5 ? [dark, violet] : [violet, yellow];
   const progress = fraction <= .5 ? fraction * 2 : (fraction - .5) * 2;

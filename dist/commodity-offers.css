@@ -40,7 +40,7 @@
 .purchase-panel select:focus-visible,
 .purchase-panel button:focus-visible,
 .purchase-panel a:focus-visible {
-  outline: 2px solid #7651b6;
+  outline: 2px solid var(--link-purple);
   outline-offset: 2px;
 }
 .purchase-note,
@@ -93,8 +93,8 @@
 .purchase-price small { font-size: 10px; }
 .purchase-condition { color: #82522c; font-weight: 550; }
 .purchase-links { display: flex; gap: 4px 11px; flex-wrap: wrap; font-size: 11px; color: #555; }
-.purchase-panel a { color: #674298; text-underline-offset: 2px; }
-.purchase-panel a:hover { color: #422a64; }
+.purchase-panel a { color: var(--link-purple); text-underline-offset: 2px; }
+.purchase-panel a:hover { color: #584067; }
 @media (max-width: 420px) {
   .purchase-region { padding: 10px; }
   .purchase-offer-top { row-gap: 3px; }

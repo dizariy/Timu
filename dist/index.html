@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="settings.css">
   <link rel="stylesheet" href="profile-editor.css">
   <link rel="stylesheet" href="premium.css">
+  <link rel="stylesheet" href="welcome.css">
   <link rel="preload" as="image" href="assets/timu.png">
   <script type="module" src="app.js"></script>
 </head>
@@ -67,15 +68,28 @@
           <p data-section="currency" aria-hidden="true">Курсы наличного доллара и евро в Беларуси. Сравнивайте цены покупки и продажи в разных банках.</p>
           <p data-section="commodities" aria-hidden="true">Сравнивайте мировые цены на сырьё с данными России и Беларуси. История цен — в карточках.</p>
         </div>
-        <div class="data-note"><span class="status-dot"></span><span id="news-status" aria-live="polite">Подключаем ленту…</span></div>
+        <div class="section-statuses" aria-live="polite">
+          <div class="data-note" data-section="all"><span class="status-dot"></span><span id="news-status" class="status-text">Подключаем ленту…</span></div>
+          <div class="data-note" data-section="currency" aria-hidden="true"><span class="status-dot"></span><span class="status-text">Обновляем курсы…</span></div>
+          <div class="data-note" data-section="commodities" aria-hidden="true"><span class="status-dot"></span><span class="status-text">Обновляем цены…</span></div>
+        </div>
         <div class="filters" role="group" aria-label="Разделы домашней страницы"><button class="active" data-filter="all" aria-pressed="true">Новости</button><button data-filter="currency" aria-pressed="false">Валюта</button><button data-filter="commodities" aria-pressed="false">Сырьё</button><button id="catalog-open" aria-haspopup="dialog" aria-controls="detail-dialog" aria-expanded="false" aria-pressed="false">Компании</button></div>
         <div class="section-content">
-          <div class="filter-tools" id="filter-tools"><button id="news-filter" aria-label="Фильтр новостей" aria-haspopup="dialog" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg><span id="news-filter-label">Фильтр</span></button><span id="filter-summary" class="filter-summary"></span></div>
-          <div class="results-header"><span id="result-label" aria-live="polite">События компаний</span><button id="news-refresh" class="news-refresh refresh-control" aria-label="Обновить новости">Обновить</button></div>
-          <div id="company-results" class="company-results"></div>
-          <div id="commodities" hidden></div>
-          <div id="currency" hidden></div>
-          <div id="feed" class="feed"><div class="loading-card">Собираем вашу ленту…</div></div><button id="feed-more" class="small-button feed-more" hidden>Показать ещё</button>
+          <div class="section-toolbar">
+            <div class="section-filter-mask">
+              <div class="filter-tools" id="filter-tools"><button id="news-filter" aria-label="Фильтр новостей" aria-haspopup="dialog" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg><span id="news-filter-label">Фильтр</span></button><span id="filter-summary" class="filter-summary"></span></div>
+            </div>
+            <button type="button" id="news-refresh" class="feed-refresh refresh-control" aria-label="Обновить новости" aria-controls="news-panel">Обновить</button>
+          </div>
+          <div class="section-panels">
+            <div id="news-panel" data-section="all">
+              <div class="results-header"><span id="result-label" aria-live="polite">События компаний</span></div>
+              <div id="company-results" class="company-results"></div>
+              <div id="feed" class="feed"><div class="loading-card">Собираем вашу ленту…</div></div><button id="feed-more" class="small-button feed-more" hidden>Показать ещё</button>
+            </div>
+            <div id="currency" data-section="currency" hidden inert aria-hidden="true"></div>
+            <div id="commodities" data-section="commodities" hidden inert aria-hidden="true"></div>
+          </div>
         </div>
       </section>
       <aside class="sidebar">
@@ -139,6 +153,25 @@
     <nav class="bottom-nav" aria-label="Основная навигация"><button class="selected" id="nav-home" aria-current="page" aria-controls="home-view"><img src="assets/home.svg" alt=""><span>Домашняя</span></button><button type="button" id="nav-learning" aria-haspopup="dialog" aria-controls="detail-dialog"><img src="assets/learning.svg" alt=""><span>Обучение</span></button><button id="nav-settings" aria-controls="settings-view"><img src="assets/settings.svg" alt=""><span>Настройки</span></button></nav>
   </div>
   <dialog id="detail-dialog" aria-labelledby="dialog-title"><div class="dialog-scroll"><div class="dialog-top"><div class="drag-handle"></div><button id="dialog-close" class="round raised close-control" aria-label="Закрыть окно">×</button></div><div id="dialog-content"></div></div></dialog>
+  <dialog id="welcome-dialog" aria-labelledby="welcome-title">
+    <div class="welcome-sheet">
+      <div class="welcome-brand-slot" aria-hidden="true"><svg class="welcome-brand" viewBox="0 0 358 187" aria-hidden="true"><rect width="358" height="187" fill="currentColor" mask="url(#timu-mask)"/></svg></div>
+      <div class="welcome-copy">
+        <h2 id="welcome-title" tabindex="-1" autofocus>Рынок в одном месте</h2>
+        <p>В Timu собраны новости о компаниях США и России, история цен на акции и сырьё, а также курсы наличных долларов и евро в банках Беларуси.</p>
+        <p>Следите за рынком и сравнивайте предложения банков в одном приложении.</p>
+      </div>
+      <div class="welcome-footer">
+        <div class="welcome-controls">
+          <label class="welcome-agreement"><input id="welcome-check" type="checkbox" aria-describedby="welcome-note">Принимаю пользовательское соглашение</label>
+          <p id="welcome-note">Соглашение ещё готовится. Сейчас приложение можно посмотреть без подтверждения.</p>
+          <button type="button" class="welcome-confirm" disabled aria-describedby="welcome-note">Всё понятно</button>
+          <button type="button" id="welcome-preview" hidden>Открыть предпросмотр</button>
+        </div>
+        <img class="welcome-avatar" src="assets/avatars/avatar-7.webp" width="480" height="480" alt="" decoding="async">
+      </div>
+    </div>
+  </dialog>
   <div class="toast" id="toast" role="status"></div>
   <noscript><p>Для поиска и графиков включите JavaScript в браузере.</p></noscript>
 </body>
